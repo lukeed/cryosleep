@@ -76,6 +76,44 @@ describe("intercom", () => {
 		expect(h.sessions()[0]!.viewers).toBe(2);
 	});
 
+	test("a viewer that falls behind skips ahead to the screen instead of queueing everything", async () => {
+		let h = intercom.host(await machine(), { scrollback: 64 * 1024 });
+		let alice = await viewer(h, "alice");
+		let a = await alice.open({ cols: 100, rows: 30 });
+		let seenA = reader(a);
+
+		let [up, down] = intercom.pair();
+		let gate = Promise.resolve();
+		let open = () => {};
+		up.drain = () => gate;
+		h.join(up);
+		let bob = await intercom.client(down, { name: "bob" });
+		let b = await bob.open({ cols: 100, rows: 30, session: a.id });
+		let received = 0;
+		let text = "";
+		let decoder = new TextDecoder();
+		void (async () => {
+			let r = b.output.getReader();
+			for (let c = await r.read(); !c.done; c = await r.read()) {
+				received += c.value.length;
+				text += decoder.decode(c.value, { stream: true });
+			}
+		})();
+
+		gate = new Promise((r) => (open = r));
+		a.write(
+			"head -c 4000000 /dev/zero | tr '\\0' x; echo; echo flood-$((3*3))\n",
+		);
+		await seenA(/flood-9/, 30_000);
+		open();
+		let end = Date.now() + 10_000;
+		while (!/flood-9/.test(text) && Date.now() < end)
+			await new Promise((r) => setTimeout(r, 20));
+		expect(text).toMatch(/flood-9/);
+		expect(text).toContain("\x1bc");
+		expect(received).toBeLessThan(2_000_000);
+	});
+
 	test("uses the smallest size among viewers", async () => {
 		let h = intercom.host(await machine());
 		let big = await (await viewer(h, "big")).open({ cols: 120, rows: 40 });

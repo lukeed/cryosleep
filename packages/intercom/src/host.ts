@@ -35,12 +35,24 @@ export type Host = {
 	close(): Promise<void>;
 };
 
+type Outgoing =
+	| { type: "frame"; message: Uint8Array }
+	| { type: "data"; stream: number; parts: Uint8Array[]; size: number }
+	| { type: "refresh"; stream: number };
+
 type Viewer = {
 	channel: Channel;
 	name: string;
 	streams: Map<number, Shared>;
 	sizes: Map<Shared, { cols: number; rows: number }>;
+	outbox: Outgoing[];
+	queued: number;
+	stale: Set<number>;
+	pumping: boolean;
 };
+
+const FRAME = 64 * 1024;
+const RESET = new Uint8Array([0x1b, 0x63]);
 
 type Shared = {
 	id: string;
@@ -50,6 +62,17 @@ type Shared = {
 	kept: number;
 	viewers: Map<Viewer, number>;
 };
+
+function joined(parts: Uint8Array[], size: number): Uint8Array {
+	if (parts.length === 1) return parts[0]!;
+	let out = new Uint8Array(size);
+	let at = 0;
+	for (let part of parts) {
+		out.set(part, at);
+		at += part.length;
+	}
+	return out;
+}
 
 function isSize(v: Record<string, unknown>): boolean {
 	return [v.cols, v.rows].every(
@@ -70,6 +93,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
 export function host(vm: Machine, options: Options = {}): Host {
 	let { scrollback = 256 * 1024, limit = 9 } = options;
 	let streamsPerViewer = 16;
+	let lag = Math.max(1024 * 1024, scrollback * 2);
 	let shared = new Map<string, Shared>();
 	let viewers = new Set<Viewer>();
 	let counter = 0;
@@ -84,9 +108,89 @@ export function host(vm: Machine, options: Options = {}): Host {
 			viewers: s.viewers.size,
 		}));
 
+	let refresh = (v: Viewer, stream: number) => {
+		v.stale.delete(stream);
+		let s = v.streams.get(stream);
+		if (!s) return;
+		let parts: Uint8Array[] = [RESET];
+		let size = RESET.length;
+		let flush = () => {
+			v.channel.send(frame.encode(Kind.Data, stream, joined(parts, size)));
+			parts = [];
+			size = 0;
+		};
+		for (let chunk of s.scrollback) {
+			if (size && size + chunk.length > FRAME) flush();
+			parts.push(chunk);
+			size += chunk.length;
+		}
+		if (size) flush();
+	};
+
+	let pump = async (v: Viewer) => {
+		if (v.pumping) return;
+		v.pumping = true;
+		try {
+			while (v.outbox.length) {
+				await v.channel.drain?.();
+				let next = v.outbox.shift();
+				if (!next) break;
+				if (next.type === "frame") v.channel.send(next.message);
+				else if (next.type === "refresh") refresh(v, next.stream);
+				else {
+					v.queued -= next.size;
+					v.channel.send(
+						frame.encode(Kind.Data, next.stream, joined(next.parts, next.size)),
+					);
+				}
+			}
+		} finally {
+			v.pumping = false;
+		}
+	};
+
+	let post = (v: Viewer, message: Uint8Array) => {
+		v.outbox.push({ type: "frame", message });
+		void pump(v);
+	};
+
+	let behind = (v: Viewer) => {
+		let kept: Outgoing[] = [];
+		for (let o of v.outbox) {
+			if (o.type !== "data") kept.push(o);
+			else if (!v.stale.has(o.stream)) {
+				v.stale.add(o.stream);
+				kept.push({ type: "refresh", stream: o.stream });
+			}
+		}
+		v.outbox = kept;
+		v.queued = 0;
+	};
+
+	let emit = (v: Viewer, stream: number, chunk: Uint8Array) => {
+		if (v.stale.has(stream)) return;
+		let last = v.outbox.at(-1);
+		if (
+			last?.type === "data" &&
+			last.stream === stream &&
+			last.size + chunk.length <= FRAME
+		) {
+			last.parts.push(chunk);
+			last.size += chunk.length;
+		} else
+			v.outbox.push({
+				type: "data",
+				stream,
+				parts: [chunk],
+				size: chunk.length,
+			});
+		v.queued += chunk.length;
+		if (v.queued > lag) behind(v);
+		void pump(v);
+	};
+
 	let broadcast = () => {
-		for (let v of viewers)
-			v.channel.send(frame.encode(Kind.Sessions, 0, list()));
+		for (let v of viewers) post(v, frame.encode(Kind.Sessions, 0, list()));
 	};
 
 	let fit = (s: Shared) => {
@@ -121,14 +225,13 @@ export function host(vm: Machine, options: Options = {}): Host {
 			let reader = pty.output.getReader();
 			for (let r = await reader.read(); !r.done; r = await reader.read()) {
 				keep(s, r.value);
-				for (let [v, stream] of s.viewers)
-					v.channel.send(frame.encode(Kind.Data, stream, r.value));
+				for (let [v, stream] of s.viewers) emit(v, stream, r.value);
 			}
 		})().catch(() => {});
 		void pty.ended.then((end) => {
 			if (closed) return;
 			for (let [v, stream] of s.viewers) {
-				v.channel.send(frame.encode(Kind.Ended, stream, end));
+				post(v, frame.encode(Kind.Ended, stream, end));
 				v.streams.delete(stream);
 				v.sizes.delete(s);
 			}
@@ -144,11 +247,8 @@ export function host(vm: Machine, options: Options = {}): Host {
 		v.streams.set(stream, s);
 		v.sizes.set(s, size);
 		s.viewers.set(v, stream);
-		v.channel.send(
-			frame.encode(Kind.Opened, stream, { id: s.id, title: s.title }),
-		);
-		for (let chunk of s.scrollback)
-			v.channel.send(frame.encode(Kind.Data, stream, chunk));
+		post(v, frame.encode(Kind.Opened, stream, { id: s.id, title: s.title }));
+		for (let chunk of s.scrollback) emit(v, stream, chunk);
 		fit(s);
 		broadcast();
 	};
@@ -164,7 +264,7 @@ export function host(vm: Machine, options: Options = {}): Host {
 	};
 
 	let fail = (v: Viewer, message: string) =>
-		v.channel.send(frame.encode(Kind.Error, 0, { message }));
+		post(v, frame.encode(Kind.Error, 0, { message }));
 
 	let open = async (v: Viewer, body: Record<string, unknown>) => {
 		if (v.streams.size >= streamsPerViewer)
@@ -205,7 +305,7 @@ export function host(vm: Machine, options: Options = {}): Host {
 		if (f.kind === Kind.Hello) {
 			v.name =
 				typeof body?.name === "string" ? body.name.slice(0, 40) : "guest";
-			v.channel.send(frame.encode(Kind.Welcome, 0, { sessions: list() }));
+			post(v, frame.encode(Kind.Welcome, 0, { sessions: list() }));
 		} else if (f.kind === Kind.Open && body) await open(v, body);
 		else if (f.kind === Kind.Resize && body && isSize(body)) {
 			let s = v.streams.get(f.stream);
@@ -222,6 +322,10 @@ export function host(vm: Machine, options: Options = {}): Host {
 				name: "guest",
 				streams: new Map(),
 				sizes: new Map(),
+				outbox: [],
+				queued: 0,
+				stale: new Set(),
+				pumping: false,
 			};
 			viewers.add(v);
 			let queue = Promise.resolve();
@@ -230,6 +334,7 @@ export function host(vm: Machine, options: Options = {}): Host {
 			});
 			void channel.closed.then(() => {
 				viewers.delete(v);
+				v.outbox = [];
 				for (let stream of [...v.streams.keys()]) leave(v, stream);
 			});
 		},
