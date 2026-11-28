@@ -1,5 +1,10 @@
 import type { Channel } from "@cryosleep/intercom";
-import type { Signaling } from "./signal";
+/** How a peer reaches the other: signals and relayed frames, which the room signs and encrypts. */
+export type Wire = {
+	you: string;
+	signal(to: string, data: unknown): void;
+	relay(to: string, lane: number, data: Uint8Array): void;
+};
 
 export const LANES = { intercom: 0, shuttle: 1 } as const;
 export type Lane = keyof typeof LANES;
@@ -88,15 +93,11 @@ type Merged = {
 
 /**
  * A connection to one other peer: WebRTC with perfect negotiation, and the room relay alongside.
- * @example let p = peer.connect(signaling, "abc12345", { ice });
+ * @example let p = peer.connect(wire, "abc12345", { ice });
  */
-export function connect(
-	signaling: Signaling,
-	id: string,
-	options: Options,
-): Peer {
+export function connect(wire: Wire, id: string, options: Options): Peer {
 	let { relay = "auto", patience = 8000 } = options;
-	let polite = signaling.you > id;
+	let polite = wire.you > id;
 	let lanes = new Map<number, Merged>();
 	let pc: RTCPeerConnection | undefined;
 	let makingOffer = false;
@@ -111,22 +112,13 @@ export function connect(
 			try {
 				makingOffer = true;
 				await conn.setLocalDescription();
-				signaling.send({
-					t: "signal",
-					to: id,
-					data: { description: conn.localDescription },
-				});
+				wire.signal(id, { description: conn.localDescription });
 			} finally {
 				makingOffer = false;
 			}
 		});
 		conn.addEventListener("icecandidate", (e) => {
-			if (e.candidate)
-				signaling.send({
-					t: "signal",
-					to: id,
-					data: { candidate: e.candidate },
-				});
+			if (e.candidate) wire.signal(id, { candidate: e.candidate });
 		});
 	}
 
@@ -155,7 +147,7 @@ export function connect(
 			send(message) {
 				if (opened) return opened.send(message);
 				if (relay === "never") return void waiting.push(message.slice());
-				signaling.relay(id, lane, message);
+				wire.relay(id, lane, message);
 			},
 			receive: (fn) => box.listen(fn),
 			close() {},
@@ -193,11 +185,7 @@ export function connect(
 				await conn.setRemoteDescription(description);
 				if (description.type === "offer") {
 					await conn.setLocalDescription();
-					signaling.send({
-						t: "signal",
-						to: id,
-						data: { description: conn.localDescription },
-					});
+					wire.signal(id, { description: conn.localDescription });
 				}
 			} else if ("candidate" in data && data.candidate) {
 				try {

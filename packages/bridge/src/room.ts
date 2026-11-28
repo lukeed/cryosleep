@@ -1,5 +1,6 @@
 import { isKey } from "@cryosleep/pod/key";
 
+import * as crypt from "./crypt";
 import * as peer from "./peer";
 import * as signal from "./signal";
 
@@ -81,13 +82,31 @@ export async function join(
 		options.name ?? "guest",
 		options.WebSocket,
 	);
+	let keys = await crypt.derive(secret);
+	let order = crypt.queue();
 	let peers = new Map<string, Peer>();
 	let listeners: ((e: Event) => void)[] = [];
+
+	let wire: peer.Wire = {
+		you: s.you,
+		signal: (to, payload) =>
+			order(`signal>${to}`, async () =>
+				s.send({
+					t: "signal",
+					to,
+					data: { payload, mac: await crypt.sign(keys, s.you, to, payload) },
+				}),
+			),
+		relay: (to, lane, data) =>
+			order(`relay>${to}#${lane}`, async () =>
+				s.relay(to, lane, await crypt.seal(keys, s.you, to, lane, data)),
+			),
+	};
 
 	let get = (pid: string): Peer => {
 		let existing = peers.get(pid);
 		if (existing) return existing;
-		let made = peer.connect(s, pid, {
+		let made = peer.connect(wire, pid, {
 			ice: s.ice,
 			relay: options.relay,
 			patience: options.patience,
@@ -98,17 +117,34 @@ export async function join(
 	};
 
 	s.on((event) => {
-		if (event.t === "signal")
-			void get(event.from)
-				.signal(event.data)
-				.catch(() => {});
+		if (event.t === "signal") {
+			let data = event.data;
+			let payload =
+				typeof data === "object" && data !== null && "payload" in data
+					? data.payload
+					: undefined;
+			let mac =
+				typeof data === "object" && data !== null && "mac" in data
+					? data.mac
+					: undefined;
+			order(`signal<${event.from}`, async () => {
+				if (await crypt.check(keys, event.from, s.you, payload, mac))
+					await get(event.from).signal(payload);
+			});
+			return;
+		}
 		if (event.t === "left") {
 			peers.get(event.id)?.close();
 			peers.delete(event.id);
 		}
 		for (let fn of listeners) fn(event);
 	});
-	s.onRelay((from, lane, data) => get(from).relay(lane, data));
+	s.onRelay((from, lane, data) =>
+		order(`relay<${from}#${lane}`, async () => {
+			let plain = await crypt.open(keys, from, s.you, lane, data);
+			if (plain) get(from).relay(lane, plain);
+		}),
+	);
 
 	return {
 		you: s.you,
