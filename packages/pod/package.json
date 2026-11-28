@@ -1,0 +1,29 @@
+{
+  "name": "@cryosleep/pod",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "A running Linux machine as a file: snapshot, distro and kernel, compressed and encrypted",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "age-encryption": "0.3.1"
+  },
+  "peerDependencies": {
+    "unkernel": "0.2.0-261127-3b71fa5"
+  },
+  "devDependencies": {
+    "unkernel": "0.2.0-261127-3b71fa5"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
