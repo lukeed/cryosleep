@@ -24,6 +24,7 @@ const inlineVersion: Bun.BunPlugin = {
 type Manifest = {
 	name: string;
 	bin?: Record<string, string>;
+	exports?: Record<string, string | { default: string }>;
 	dependencies?: Record<string, string>;
 	peerDependencies?: Record<string, string>;
 };
@@ -41,16 +42,27 @@ for (let name of names) {
 		...Object.keys(pkg.dependencies ?? {}),
 		...Object.keys(pkg.peerDependencies ?? {}),
 	];
-	let entries = ["src/index.ts", "src/bin.ts", "src/key.ts"]
-		.map((f) => join(dir, f))
-		.filter((f) => existsSync(f));
+	let entries = [
+		...new Set(
+			[
+				"src/bin.ts",
+				...Object.values(pkg.exports ?? {})
+					.map((e) => (typeof e === "string" ? e : e.default))
+					.filter((e) => e.startsWith("./dist/") && e.endsWith(".js"))
+					.map((e) => e.replace(/^\.\/dist\/(.+)\.js$/, "src/$1.ts")),
+			].map((f) => join(dir, f)),
+		),
+	].filter((f) => existsSync(f));
 	let result = await Bun.build({
 		entrypoints: entries,
 		root: join(dir, "src"),
 		outdir: join(dir, "dist"),
 		target: pkg.bin ? "node" : "browser",
 		format: "esm",
-		external: pkg.bin ? external : [...external, "@cryosleep/*"],
+		splitting: true,
+		external: pkg.bin
+			? external
+			: [...external, "@cryosleep/*", "node:*", "bun", "cloudflare:*"],
 		plugins: [inlineVersion],
 		minify: false,
 	});
