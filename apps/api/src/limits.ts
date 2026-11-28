@@ -60,41 +60,37 @@ export function today(now = Date.now()): string {
 	return new Date(now).toISOString().slice(0, 10);
 }
 
-async function charge(
+function charge(
 	db: D1Database,
 	day: string,
 	quota: Quota,
 	bytes: number,
-): Promise<boolean> {
-	if (quota.count < 1 || bytes > quota.bytes) return false;
-	let row = await db
+): D1PreparedStatement {
+	return db
 		.prepare(
 			`INSERT INTO usage (key, day, count, bytes) VALUES (?1, ?2, 1, ?3)
 			ON CONFLICT (key, day) DO UPDATE SET count = count + 1, bytes = bytes + excluded.bytes
 			WHERE count + 1 <= ?4 AND bytes + excluded.bytes <= ?5
 			RETURNING count`,
 		)
-		.bind(quota.key, day, bytes, quota.count, quota.bytes)
-		.first();
-	return row !== null;
+		.bind(quota.key, day, bytes, quota.count, quota.bytes);
 }
 
-async function refund(
+function refund(
 	db: D1Database,
 	day: string,
 	key: string,
 	bytes: number,
-): Promise<void> {
-	await db
+): D1PreparedStatement {
+	return db
 		.prepare(
 			"UPDATE usage SET count = count - 1, bytes = bytes - ?3 WHERE key = ?1 AND day = ?2",
 		)
-		.bind(key, day, bytes)
-		.run();
+		.bind(key, day, bytes);
 }
 
 /**
- * Counts one use of `bytes` against every quota, or none when any is full. Returns the key that was full.
+ * Counts one use of `bytes` against every quota, or none when any is full. Returns the key that was full. One round trip when none is.
  * @example let full = await limits.take(env.DB, [{ key: "ip:1.2.3.4", count: 5, bytes: 125e6 }], size);
  */
 export async function take(
@@ -104,13 +100,15 @@ export async function take(
 	now = Date.now(),
 ): Promise<string | undefined> {
 	let day = today(now);
-	let done: Quota[] = [];
-	for (let quota of quotas) {
-		if (await charge(db, day, quota, bytes)) {
-			done.push(quota);
-			continue;
-		}
-		for (let q of done) await refund(db, day, q.key, bytes);
-		return quota.key;
-	}
+	let never = quotas.find((q) => q.count < 1 || bytes > q.bytes);
+	if (never) return never.key;
+	if (!quotas.length) return;
+	let results = await db.batch(quotas.map((q) => charge(db, day, q, bytes)));
+	let taken = quotas.map((_, i) => (results[i]?.results.length ?? 0) > 0);
+	let full = quotas.find((_, i) => !taken[i]);
+	if (!full) return;
+	let back = quotas.filter((_, i) => taken[i]);
+	if (back.length)
+		await db.batch(back.map((q) => refund(db, day, q.key, bytes)));
+	return full.key;
 }
