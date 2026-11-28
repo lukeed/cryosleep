@@ -126,6 +126,41 @@ describe("shuttle", () => {
 	);
 
 	test(
+		"sends a pod no faster than the channel drains, and refuses one over the limit",
+		async () => {
+			let { vm } = await busy();
+			let p = await shuttle.suspend(vm);
+			let key = await pod.key();
+			let [a, b] = intercom.pair();
+			let unsent = 0;
+			let most = 0;
+			let drains = 0;
+			let send = a.send.bind(a);
+			a.send = (m) => {
+				most = Math.max(most, ++unsent);
+				send(m);
+			};
+			a.drain = async () => {
+				drains++;
+				await new Promise((r) => setTimeout(r, 0));
+				unsent = 0;
+			};
+			let arriving = shuttle.accept(b, { key });
+			await shuttle.transmit(p, a, { key });
+			expect((await arriving).manifest).toEqual(p.manifest);
+			expect(drains).toBeGreaterThan(1);
+			expect(most).toBeLessThanOrEqual(2);
+
+			let [c, d] = intercom.pair();
+			let refused = shuttle.accept(d, { key, max: 1024 });
+			let sending = shuttle.transmit(p, c, { key });
+			await expect(refused).rejects.toThrow("over the limit");
+			await sending;
+		},
+		MINUTE,
+	);
+
+	test(
 		"resumes a machine that had a network where there is none, offline",
 		async () => {
 			let vm = await createKernel({ memoryMiB: 256, net: shuttle.offline });

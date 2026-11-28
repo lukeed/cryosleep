@@ -4,6 +4,8 @@ export type Wire = {
 	you: string;
 	signal(to: string, data: unknown): void;
 	relay(to: string, lane: number, data: Uint8Array): void;
+	/** Resolves once the relayed frames sent so far to `to` on `lane` have mostly left. */
+	drain(to: string, lane: number): Promise<void>;
 };
 
 export const LANES = { intercom: 0, shuttle: 1 } as const;
@@ -41,7 +43,11 @@ export function wrap(dc: RTCDataChannel): Channel {
 	dc.bufferedAmountLowThreshold = LOW_WATER;
 	let box = inbox();
 	let pending: Uint8Array<ArrayBuffer>[] = [];
+	let waiters: (() => void)[] = [];
 	let { promise: closed, resolve } = Promise.withResolvers<void>();
+	let roomy = () =>
+		dc.readyState !== "open" ||
+		(!pending.length && dc.bufferedAmount < HIGH_WATER);
 	let flush = () => {
 		while (
 			pending.length &&
@@ -49,12 +55,16 @@ export function wrap(dc: RTCDataChannel): Channel {
 			dc.bufferedAmount < HIGH_WATER
 		)
 			dc.send(pending.shift()!);
+		if (roomy()) for (let w of waiters.splice(0)) w();
 	};
 	dc.addEventListener("bufferedamountlow", flush);
 	dc.addEventListener("message", (e) =>
 		box.push(new Uint8Array(e.data as ArrayBuffer)),
 	);
-	dc.addEventListener("close", () => resolve());
+	dc.addEventListener("close", () => {
+		resolve();
+		for (let w of waiters.splice(0)) w();
+	});
 	return {
 		send(message) {
 			pending.push(message.slice());
@@ -63,6 +73,10 @@ export function wrap(dc: RTCDataChannel): Channel {
 		receive: (fn) => box.listen(fn),
 		close: () => dc.close(),
 		closed,
+		drain: () =>
+			roomy()
+				? Promise.resolve()
+				: new Promise<void>((r) => void waiters.push(r)),
 	};
 }
 
@@ -152,6 +166,11 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 			receive: (fn) => box.listen(fn),
 			close() {},
 			closed,
+			async drain() {
+				if (opened) return opened.drain?.();
+				if (relay === "never") return (await direct)?.drain?.();
+				return wire.drain(id, lane);
+			},
 		};
 		lanes.set(lane, { channel, box, direct });
 	}

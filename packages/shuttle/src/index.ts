@@ -159,7 +159,7 @@ export type TransferOptions = {
 };
 
 /**
- * Sends a pod over a channel (eg a WebRTC data channel), in 64 KiB chunks.
+ * Sends a pod over a channel (eg a WebRTC data channel), in 64 KiB chunks, no faster than the channel drains.
  * @example await shuttle.transmit(p, channel, { key: roomSecret });
  */
 export async function transmit(
@@ -168,14 +168,16 @@ export async function transmit(
 	options: TransferOptions = {},
 ): Promise<void> {
 	let sealed = await pod.seal(p, options.key);
-	let data = new Uint8Array(await new Response(sealed.stream).arrayBuffer());
+	let blob = await new Response(sealed.stream).blob();
 	let meta = options.key
-		? { size: data.length }
-		: { size: data.length, key: sealed.key };
+		? { size: blob.size }
+		: { size: blob.size, key: sealed.key };
 	channel.send(frame(META, new TextEncoder().encode(JSON.stringify(meta))));
-	for (let at = 0; at < data.length; at += CHUNK) {
-		channel.send(frame(DATA, data.subarray(at, at + CHUNK)));
-		options.progress?.(Math.min(at + CHUNK, data.length), data.length);
+	for (let at = 0; at < blob.size; at += CHUNK) {
+		await channel.drain?.();
+		let part = new Uint8Array(await blob.slice(at, at + CHUNK).arrayBuffer());
+		channel.send(frame(DATA, part));
+		options.progress?.(Math.min(at + CHUNK, blob.size), blob.size);
 	}
 	channel.send(frame(END, new Uint8Array(0)));
 }
@@ -201,7 +203,7 @@ function header(
 }
 
 /**
- * Receives one pod sent with `transmit`, using the shared key when given.
+ * Receives one pod sent with `transmit`, using the shared key when given. It decrypts while the pod arrives.
  * @example let p = await shuttle.accept(channel, { key: roomSecret });
  */
 export function accept(
@@ -209,37 +211,46 @@ export function accept(
 	options: TransferOptions = {},
 ): Promise<Pod> {
 	let { promise, resolve, reject } = Promise.withResolvers<Pod>();
-	let meta: { size: number; key: string | undefined } | undefined;
-	let parts: Uint8Array<ArrayBuffer>[] = [];
+	let incoming: ReadableStreamDefaultController<Uint8Array> | undefined;
+	let size = 0;
 	let got = 0;
+	let fail = (err: Error) => {
+		incoming?.error(err);
+		incoming = undefined;
+		reject(err);
+	};
 	channel.receive((message) => {
 		let kind = message[0];
 		let body = message.subarray(1);
 		if (kind === META) {
-			meta = header(body);
-			if (!meta) return reject(new Error("Bad pod header"));
+			let meta = header(body);
+			if (!meta) return fail(new Error("Bad pod header"));
 			if (meta.size > (options.max ?? 2 ** 30))
-				return reject(
-					new Error(`The pod is ${meta.size} bytes, over the limit`),
-				);
-			parts = [];
-			got = 0;
-		} else if (kind === DATA && meta) {
-			parts.push(body.slice());
-			got += body.length;
-			if (got > meta.size)
-				return reject(new Error("The pod is larger than announced"));
-			options.progress?.(got, meta.size);
-		} else if (kind === END && meta) {
+				return fail(new Error(`The pod is ${meta.size} bytes, over the limit`));
 			let key = options.key ?? meta.key;
-			if (got !== meta.size)
-				return reject(new Error(`Got ${got} of ${meta.size} bytes`));
-			if (!key) return reject(new Error("No key for this pod"));
-			pod.open(new Blob(parts), key).then(resolve, reject);
+			if (!key) return fail(new Error("No key for this pod"));
+			if (incoming)
+				return fail(new Error("A second pod began before the first ended"));
+			size = meta.size;
+			got = 0;
+			let stream = new ReadableStream<Uint8Array>({
+				start: (controller) => void (incoming = controller),
+			});
+			pod.open(stream, key).then(resolve, reject);
+		} else if (kind === DATA && incoming) {
+			got += body.length;
+			if (got > size)
+				return fail(new Error("The pod is larger than announced"));
+			incoming.enqueue(body);
+			options.progress?.(got, size);
+		} else if (kind === END && incoming) {
+			if (got !== size) return fail(new Error(`Got ${got} of ${size} bytes`));
+			incoming.close();
+			incoming = undefined;
 		}
 	});
 	void channel.closed.then(() =>
-		reject(new Error("The channel closed before the pod arrived")),
+		fail(new Error("The channel closed before the pod arrived")),
 	);
 	return promise;
 }

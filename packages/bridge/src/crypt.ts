@@ -151,10 +151,14 @@ export async function check(
  * Runs async work strictly in order, per key: frames must not overtake each other while they are encrypted or decrypted.
  * @example let order = crypt.queue(); order("peer:0", () => send(frame));
  */
-export function queue(): (key: string, work: () => Promise<void>) => void {
+export function queue(): (
+	key: string,
+	work: () => Promise<void>,
+) => Promise<void> {
 	let tails = new Map<string, Promise<void>>();
 	return (key, work) => {
 		let next = (tails.get(key) ?? Promise.resolve()).then(work).catch(() => {});
 		tails.set(key, next);
+		return next;
 	};
 }

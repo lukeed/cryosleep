@@ -17,6 +17,8 @@ export type Signaling = {
 	send(message: Record<string, unknown>): void;
 	/** Sends bytes to `to` through the room server, on lane `lane`. */
 	relay(to: string, lane: number, data: Uint8Array): void;
+	/** Resolves once the socket has sent most of what it buffered. */
+	drain(): Promise<void>;
 	on(listener: (event: Event) => void): void;
 	onRelay(
 		listener: (from: string, lane: number, data: Uint8Array) => void,
@@ -24,6 +26,9 @@ export type Signaling = {
 	close(): void;
 	readonly closed: Promise<number>;
 };
+
+const HIGH_WATER = 4 * 1024 * 1024;
+const DRAIN_POLL = 20;
 
 function record(value: unknown): Record<string, unknown> | undefined {
 	return typeof value === "object" && value !== null
@@ -87,6 +92,10 @@ export function connect(
 					out[8] = lane;
 					out.set(data, 9);
 					ws.send(out);
+				},
+				async drain() {
+					while (ws.readyState === ws.OPEN && ws.bufferedAmount > HIGH_WATER)
+						await new Promise((r) => setTimeout(r, DRAIN_POLL));
 				},
 				on: (fn) => listeners.push(fn),
 				onRelay: (fn) => relays.push(fn),

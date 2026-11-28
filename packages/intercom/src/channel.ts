@@ -5,6 +5,8 @@ export type Channel = {
 	receive(listener: (message: Uint8Array) => void): void;
 	close(): void;
 	readonly closed: Promise<void>;
+	/** Resolves when the channel can take more without piling messages up in memory. Bulk senders await it between sends. */
+	drain?(): Promise<void>;
 };
 
 /**

@@ -90,7 +90,7 @@ export async function join(
 	let wire: peer.Wire = {
 		you: s.you,
 		signal: (to, payload) =>
-			order(`signal>${to}`, async () =>
+			void order(`signal>${to}`, async () =>
 				s.send({
 					t: "signal",
 					to,
@@ -98,9 +98,10 @@ export async function join(
 				}),
 			),
 		relay: (to, lane, data) =>
-			order(`relay>${to}#${lane}`, async () =>
+			void order(`relay>${to}#${lane}`, async () =>
 				s.relay(to, lane, await crypt.seal(keys, s.you, to, lane, data)),
 			),
+		drain: (to, lane) => order(`relay>${to}#${lane}`, () => s.drain()),
 	};
 
 	let get = (pid: string): Peer => {
@@ -127,7 +128,7 @@ export async function join(
 				typeof data === "object" && data !== null && "mac" in data
 					? data.mac
 					: undefined;
-			order(`signal<${event.from}`, async () => {
+			void order(`signal<${event.from}`, async () => {
 				if (await crypt.check(keys, event.from, s.you, payload, mac))
 					await get(event.from).signal(payload);
 			});
@@ -139,11 +140,12 @@ export async function join(
 		}
 		for (let fn of listeners) fn(event);
 	});
-	s.onRelay((from, lane, data) =>
-		order(`relay<${from}#${lane}`, async () => {
-			let plain = await crypt.open(keys, from, s.you, lane, data);
-			if (plain) get(from).relay(lane, plain);
-		}),
+	s.onRelay(
+		(from, lane, data) =>
+			void order(`relay<${from}#${lane}`, async () => {
+				let plain = await crypt.open(keys, from, s.you, lane, data);
+				if (plain) get(from).relay(lane, plain);
+			}),
 	);
 
 	return {
