@@ -144,7 +144,7 @@ describe("web", () => {
 	test("an assistant can find every control, and needs a person to share", async () => {
 		let page = await open(`${dev}/`);
 		await page.waitForFunction(() => "cryosleepAgent" in globalThis);
-		await page.getByRole("button", { name: "Thaw a machine" }).click();
+		await page.getByRole("button", { name: "Thaw pod 01" }).click();
 		await page.waitForSelector(".xterm-rows");
 		await screen(page, /⇒/);
 
@@ -200,10 +200,11 @@ describe("web", () => {
 		await page.getByRole("button", { name: "Allow" }).click();
 		let result = await run;
 		expect(result.ok, result.error?.message).toBe(true);
-		await page
-			.getByText("Copy is frozen", { exact: true })
-			.waitFor({ timeout: 120_000 });
 		let field = page.getByLabel("Share link");
+		await field
+			.or(page.getByText("Copy is frozen", { exact: true }))
+			.first()
+			.waitFor({ timeout: 120_000 });
 		if (!(await field.isVisible()))
 			await page.getByRole("button", { name: "Share" }).click();
 		await field.waitFor();

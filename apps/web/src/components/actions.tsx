@@ -11,11 +11,9 @@ import {
 	AlertDialogTrigger,
 } from "@ui-sdk/solid/alert-dialog";
 import { Button } from "@ui-sdk/solid/button";
-import { Field, FieldLabel } from "@ui-sdk/solid/field";
 import { Input } from "@ui-sdk/solid/input";
 import {
 	Popover,
-	PopoverClose,
 	PopoverContent,
 	PopoverDescription,
 	PopoverTitle,
@@ -42,7 +40,7 @@ import type { Local } from "../lib/machine";
 type Flow =
 	| { stage: "idle" }
 	| { stage: "working"; label: string; progress: number | null }
-	| { stage: "done"; link: string; note: string }
+	| { stage: "done"; link: string; expires?: string }
 	| { stage: "failed"; message: string };
 
 type Credentials = { token: string } | { turnstile: string };
@@ -53,58 +51,78 @@ function percent(done: number, total: number): number {
 	return total ? Math.round((done / total) * 100) : 0;
 }
 
-function keepWhileAsking(open: boolean, details: { cancel(): void }): void {
-	if (!open && asking()) details.cancel();
+function day(iso: string): string {
+	return new Date(iso).toLocaleDateString(undefined, {
+		month: "short",
+		day: "numeric",
+	});
 }
 
 function message(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
-/** The work and its result inside a popover: a progress bar, the link, or the error. */
-function Outcome(props: { flow: Flow; name: string }) {
+/** The work as a progress bar the size of the button it replaced. */
+function Working(props: { label: string; progress: number | null }) {
+	return (
+		<Progress class="button primary filling" value={props.progress}>
+			<ProgressTrack class="filling-track">
+				<ProgressIndicator class="filling-bar" />
+			</ProgressTrack>
+			<ProgressLabel class="filling-label">
+				{props.progress === null
+					? props.label
+					: `${props.label} ${props.progress}%`}
+			</ProgressLabel>
+		</Progress>
+	);
+}
+
+/** One slot in a popover that changes with the work: the action, its progress, then the link and Copy. */
+function Slot(props: {
+	flow: Flow;
+	name: string;
+	action: string;
+	confirm: string;
+	onAction: () => void;
+}) {
 	let copy = async (link: string) => {
 		await navigator.clipboard.writeText(link);
-		toast("Link copied", {
-			description: "Anyone with it can open the machine.",
-		});
+		toast("Link copied");
 	};
 	return (
 		<Switch>
 			<Match when={props.flow.stage === "working" && props.flow}>
-				{(f) => (
-					<Progress class="progress" value={f().progress}>
-						<ProgressLabel class="label">{f().label}</ProgressLabel>
-						<ProgressTrack class="progress-track">
-							<ProgressIndicator class="progress-fill" />
-						</ProgressTrack>
-					</Progress>
-				)}
+				{(f) => <Working label={f().label} progress={f().progress} />}
 			</Match>
 			<Match when={props.flow.stage === "done" && props.flow}>
 				{(f) => (
-					<>
-						<Field class="field">
-							<FieldLabel class="label">{props.name}</FieldLabel>
-							<div class="link-field">
-								<Input
-									class="input"
-									readonly
-									value={f().link}
-									data-agent-secret
-									onFocus={(e) => e.currentTarget.select()}
-								/>
-								<Button class="button primary" onClick={() => copy(f().link)}>
-									Copy {props.name.toLowerCase()}
-								</Button>
-							</div>
-						</Field>
-						<p class="hint">{f().note}</p>
-					</>
+					<div class="link-field">
+						<Input
+							class="input"
+							readonly
+							aria-label={props.name}
+							value={f().link}
+							data-agent-secret
+							onFocus={(e) => e.currentTarget.select()}
+						/>
+						<Button class="button primary" onClick={() => copy(f().link)}>
+							Copy
+						</Button>
+					</div>
 				)}
 			</Match>
-			<Match when={props.flow.stage === "failed" && props.flow}>
-				{(f) => <p class="error">{f().message}</p>}
+			<Match when={true}>
+				<Show when={props.flow.stage === "failed" && props.flow}>
+					{(f) => <p class="error">{f().message}</p>}
+				</Show>
+				<Button
+					class="button primary"
+					data-agent-confirm={props.confirm}
+					onClick={props.onAction}
+				>
+					{props.action}
+				</Button>
 			</Match>
 		</Switch>
 	);
@@ -120,7 +138,20 @@ export function Actions(props: {
 	let [invite, setInvite] = createSignal<Flow>(IDLE);
 	let [moving, setMoving] = createSignal<Flow>(IDLE);
 	let [room, setRoom] = createSignal<bridge.Room | undefined>();
+	let [sharing, setSharing] = createSignal(false);
 	let check!: HTMLDivElement;
+
+	let transit = () => {
+		let f = moving();
+		return f.stage === "working" ? f : undefined;
+	};
+
+	let keep =
+		(set: (open: boolean) => void) =>
+		(open: boolean, details: { cancel(): void }) => {
+			if (!open && asking()) return details.cancel();
+			set(open);
+		};
 
 	let credentials = async (): Promise<Credentials> => {
 		let token = await auth.token();
@@ -131,7 +162,7 @@ export function Actions(props: {
 		try {
 			setShare({ stage: "working", label: "Checking", progress: null });
 			let creds = await credentials();
-			setShare({ stage: "working", label: "Freezing a copy", progress: null });
+			setShare({ stage: "working", label: "Freezing", progress: null });
 			let p = await shuttle.suspend(props.local.vm, {
 				keep: true,
 				distro: machine.distro(),
@@ -148,12 +179,9 @@ export function Actions(props: {
 						progress: percent(sent, total),
 					}),
 			});
-			toast("Copy is frozen", { description: "Open Share to copy its link." });
-			setShare({
-				stage: "done",
-				link: shared.url,
-				note: `It melts ${new Date(shared.expires).toLocaleDateString()}. The key is in the link, never on our servers.`,
-			});
+			setShare({ stage: "done", link: shared.url, expires: shared.expires });
+			if (!sharing())
+				toast("Copy is frozen", { description: "Open Share for its link." });
 		} catch (err) {
 			setShare({ stage: "failed", message: message(err) });
 		}
@@ -161,7 +189,7 @@ export function Actions(props: {
 
 	let crew = async () => {
 		try {
-			setInvite({ stage: "working", label: "Opening a room", progress: null });
+			setInvite({ stage: "working", label: "Opening", progress: null });
 			let creds = await credentials();
 			let opened = await bridge.create({
 				api: API,
@@ -172,11 +200,7 @@ export function Actions(props: {
 			let hosting = bridge.serve(opened, props.local.vm, props.local.host);
 			setRoom(opened);
 			props.onRoom?.(opened, hosting);
-			setInvite({
-				stage: "done",
-				link: opened.link,
-				note: "The machine stays in this tab; your crew shares its terminals, peer to peer.",
-			});
+			setInvite({ stage: "done", link: opened.link });
 		} catch (err) {
 			setInvite({ stage: "failed", message: message(err) });
 		}
@@ -209,71 +233,60 @@ export function Actions(props: {
 
 	return (
 		<>
-			<Show when={moving().stage === "working"}>
-				<div class="moving">
-					<Outcome flow={moving()} name="Move link" />
-				</div>
+			<Show when={transit()}>
+				{(f) => (
+					<div class="moving">
+						<Working label={f().label} progress={f().progress} />
+					</div>
+				)}
 			</Show>
 			<Toolbar class="toolbar" aria-label="Machine actions">
-				<Popover onOpenChange={keepWhileAsking}>
+				<Popover onOpenChange={keep(setSharing)}>
 					<ToolbarButton
 						class="button ghost"
 						render={(p) => <PopoverTrigger {...p} />}
 					>
 						Share
 					</ToolbarButton>
-					<PopoverContent class="sheet panel" align="end">
-						<span class="label">blackbox</span>
-						<PopoverTitle class="sheet-title">Share this machine</PopoverTitle>
+					<PopoverContent class="sheet panel" align="end" collisionPadding={16}>
+						<PopoverTitle class="sheet-title">Share a frozen copy</PopoverTitle>
 						<PopoverDescription class="sheet-body">
-							A frozen copy, exactly as it is now. Your machine keeps running.
+							{(() => {
+								let f = share();
+								return f.stage === "done" && f.expires
+									? `Anyone with the link can open it, files included, until ${day(f.expires)}.`
+									: "Anyone with the link can open it, files included. This machine keeps running.";
+							})()}
 						</PopoverDescription>
-						<Show when={share().stage === "idle" || share().stage === "failed"}>
-							<Button
-								class="button primary"
-								data-agent-confirm="Uploads an encrypted copy of this machine and makes a link anyone can open"
-								onClick={freeze}
-							>
-								Freeze a copy
-							</Button>
-						</Show>
-						<Outcome flow={share()} name="Share link" />
-						<div class="row">
-							<PopoverClose class="button ghost">Close</PopoverClose>
-						</div>
+						<Slot
+							flow={share()}
+							name="Share link"
+							action="Freeze a copy"
+							confirm="Uploads an encrypted copy of this machine and makes a link anyone can open"
+							onAction={freeze}
+						/>
 					</PopoverContent>
 				</Popover>
-				<Popover onOpenChange={keepWhileAsking}>
+				<Popover onOpenChange={keep(() => {})}>
 					<ToolbarButton
 						class="button ghost"
 						render={(p) => <PopoverTrigger {...p} />}
 					>
 						{room() ? "Crew" : "Invite"}
 					</ToolbarButton>
-					<PopoverContent class="sheet panel" align="end">
-						<span class="label">bridge</span>
+					<PopoverContent class="sheet panel" align="end" collisionPadding={16}>
 						<PopoverTitle class="sheet-title">Invite crew</PopoverTitle>
 						<PopoverDescription class="sheet-body">
-							People with the link share your terminals, live.
+							Anyone with the link can use this machine's terminals while this
+							tab is open.
 						</PopoverDescription>
-						<Show
-							when={
-								!room() &&
-								(invite().stage === "idle" || invite().stage === "failed")
-							}
-						>
-							<Button
-								class="button primary"
-								data-agent-confirm="Lets anyone with the link use this machine's terminals"
-								onClick={crew}
-							>
-								Open a crew room
-							</Button>
-						</Show>
-						<Outcome flow={invite()} name="Crew link" />
-						<div class="row">
-							<PopoverClose class="button ghost">Close</PopoverClose>
-						</div>
+						<Slot
+							flow={invite()}
+							name="Crew link"
+							action="Open a crew room"
+							confirm="Lets anyone with the link use this machine's terminals"
+							onAction={crew}
+						/>
 					</PopoverContent>
 				</Popover>
 				<AlertDialog
@@ -289,24 +302,20 @@ export function Actions(props: {
 					</ToolbarButton>
 					<AlertDialogBackdrop class="backdrop" />
 					<AlertDialogContent class="sheet panel dialog">
-						<span class="label">shuttle</span>
 						<AlertDialogTitle class="sheet-title">
 							Move this machine?
 						</AlertDialogTitle>
 						<AlertDialogDescription class="sheet-body">
-							It stops here and travels as an encrypted link. Open the link
-							anywhere to carry on exactly where it stopped.
+							It stops in this tab and continues wherever you open the link.
 						</AlertDialogDescription>
 						<div class="row">
-							<AlertDialogClose class="button ghost">
-								Stay here
-							</AlertDialogClose>
+							<AlertDialogClose class="button ghost">Cancel</AlertDialogClose>
 							<AlertDialogClose
 								class="button primary"
 								value="confirm"
 								data-agent-confirm="Stops this machine here and uploads it as a link"
 							>
-								Freeze and move
+								Stop and move
 							</AlertDialogClose>
 						</div>
 					</AlertDialogContent>
