@@ -200,6 +200,27 @@ describe("anonymous pods", () => {
 		expect(new Uint8Array(await part.arrayBuffer())).toEqual(
 			data.subarray(100, 200),
 		);
+
+		let etag = full.headers.get("etag")!;
+		let rest = await w.fetch(`/api/pods/${id}/data`, {
+			headers: { range: "bytes=69000-", "if-match": etag },
+		});
+		expect(rest.status).toBe(206);
+		expect(new Uint8Array(await rest.arrayBuffer())).toEqual(
+			data.subarray(69000),
+		);
+		let stale = await w.fetch(`/api/pods/${id}/data`, {
+			headers: { range: "bytes=69000-", "if-match": '"other"' },
+		});
+		expect(stale.status).toBe(412);
+
+		let preflight = await w.fetch(`/api/pods/${id}/data`, {
+			method: "OPTIONS",
+			headers: { origin: WEB },
+		});
+		expect(preflight.headers.get("access-control-allow-headers")).toContain(
+			"if-match",
+		);
 	});
 
 	test("are capped at 25 MB and 5 a day per address", async () => {

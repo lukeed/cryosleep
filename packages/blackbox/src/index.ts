@@ -196,31 +196,79 @@ export async function info(id: string, options: Options = {}): Promise<Info> {
 	return (await check(await go(`${options.api ?? API}/api/pods/${id}`))).json();
 }
 
+async function resume(
+	go: typeof fetch,
+	url: string,
+	from: number,
+	etag: string,
+): Promise<ReadableStreamDefaultReader<Uint8Array>> {
+	let res = await check(
+		await go(url, { headers: { range: `bytes=${from}-`, "if-match": etag } }),
+	);
+	let range = res.headers.get("content-range") ?? "";
+	if (
+		res.status !== 206 ||
+		res.headers.get("etag") !== etag ||
+		!range.startsWith(`bytes ${from}-`) ||
+		!res.body
+	)
+		throw new Error("The server did not resume the download");
+	return res.body.getReader();
+}
+
+async function download(
+	go: typeof fetch,
+	url: string,
+	progress: Options["progress"],
+): Promise<ReadableStream<Uint8Array>> {
+	let first = await check(await go(url));
+	if (!first.body) throw new Error("The pod has no data");
+	let total = Number(first.headers.get("content-length")) || 0;
+	let etag = first.headers.get("etag");
+	let reader: ReadableStreamDefaultReader<Uint8Array> = first.body.getReader();
+	let seen = 0;
+	let failures = 0;
+	return new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			for (;;) {
+				try {
+					var r = await reader.read();
+				} catch (err) {
+					if (!etag || ++failures > ATTEMPTS) throw err;
+					let at = seen;
+					let tag = etag;
+					reader = await retry(() => resume(go, url, at, tag));
+					continue;
+				}
+				if (r.done) {
+					if (total && seen !== total)
+						throw new Error(`Got ${seen} of ${total} bytes`);
+					return controller.close();
+				}
+				failures = 0;
+				seen += r.value.length;
+				progress?.(seen, total);
+				return controller.enqueue(r.value);
+			}
+		},
+		cancel: (reason) => reader.cancel(reason),
+	});
+}
+
 /**
- * Downloads and opens a pod from its link.
+ * Downloads and opens a pod from its link. A download that breaks off picks up where it stopped.
  * @example let p = await blackbox.open(location.href); let vm = await createKernel({ restore: p.snapshot });
  */
 export async function open(link: string, options: Options = {}): Promise<Pod> {
 	let parsed = parse(link);
 	if (!parsed) throw new Error("Not a cryosleep link");
-	let go = options.fetch ?? fetch;
-	let res = await check(
-		await go(`${options.api ?? API}/api/pods/${parsed.id}/data`),
-	);
-	if (!res.body) throw new Error("The pod has no data");
-	let total = Number(res.headers.get("content-length")) || 0;
-	let seen = 0;
-	let counted = res.body.pipeThrough(
-		new TransformStream<Uint8Array, Uint8Array>({
-			transform(chunk, controller) {
-				seen += chunk.length;
-				options.progress?.(seen, total);
-				controller.enqueue(chunk);
-			},
-		}),
+	let stream = await download(
+		options.fetch ?? fetch,
+		`${options.api ?? API}/api/pods/${parsed.id}/data`,
+		options.progress,
 	);
 	let pod = await import("@cryosleep/pod");
-	return pod.open(counted, parsed.key);
+	return pod.open(stream, parsed.key);
 }
 
 /**

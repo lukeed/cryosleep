@@ -77,7 +77,7 @@ export function cors(
 		);
 		out.headers.set(
 			"access-control-allow-headers",
-			"authorization, content-type, cf-turnstile-response, range",
+			"authorization, content-type, cf-turnstile-response, range, if-match",
 		);
 		out.headers.set("access-control-max-age", "86400");
 	}

@@ -79,6 +79,51 @@ describe("blackbox", () => {
 	);
 
 	test(
+		"picks a download up where it broke off",
+		async () => {
+			let vm = await createKernel({ memoryMiB: 256 });
+			await vm.exec("sh", ["-c", "echo resumed > /root/r.txt"]);
+			let snapshot = await vm.snapshot({ stop: true });
+			let shared = await blackbox.share(pod.create(snapshot), options);
+			let ranges: (string | null)[] = [];
+			let broken = false;
+			let flaky: typeof fetch = Object.assign(
+				async (input: RequestInfo | URL, init?: RequestInit) => {
+					let res = await fetch(input, init);
+					if (!String(input).endsWith("/data")) return res;
+					ranges.push(new Headers(init?.headers).get("range"));
+					if (broken || !res.body) return res;
+					broken = true;
+					let reader = res.body.getReader();
+					let sent = 0;
+					let cut = new ReadableStream<Uint8Array>({
+						async pull(controller) {
+							let r = await reader.read();
+							if (r.done || sent > 100_000)
+								return controller.error(new Error("connection reset"));
+							sent += r.value.length;
+							controller.enqueue(r.value);
+						},
+					});
+					return new Response(cut, { headers: res.headers });
+				},
+				{ preconnect: fetch.preconnect },
+			);
+			let opened = await blackbox.open(shared.url, {
+				...options,
+				fetch: flaky,
+			});
+			expect(ranges[0]).toBeNull();
+			expect(ranges[1]).toMatch(/^bytes=\d+-$/);
+			let again = await createKernel({ restore: opened.snapshot });
+			let r = await again.exec("cat", ["/root/r.txt"]);
+			again.stop();
+			expect(r.stdout.trim()).toBe("resumed");
+		},
+		MINUTE,
+	);
+
+	test(
 		"refuses links with a wrong key or another shape",
 		async () => {
 			let vm = await createKernel({ memoryMiB: 256 });

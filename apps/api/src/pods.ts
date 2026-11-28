@@ -321,7 +321,11 @@ export async function data(
 		etag: object.httpEtag,
 		"cache-control": `private, max-age=${Math.max(0, Math.floor((row.expires - Date.now()) / 1000))}, immutable`,
 	});
-	if (!("body" in object)) return new Response(null, { status: 304, headers });
+	if (!("body" in object))
+		return new Response(null, {
+			status: request.headers.has("if-match") ? 412 : 304,
+			headers,
+		});
 	let range = object.range;
 	if (range && "offset" in range && request.headers.has("range")) {
 		let start = range.offset ?? 0;
