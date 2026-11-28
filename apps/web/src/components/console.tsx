@@ -60,8 +60,10 @@ export function Console(props: {
 						)}
 					</For>
 				</TabsList>
-				<Button class="tab" aria-label="New shell" onClick={() => view()}>
-					+
+				<Button class="tab icon" aria-label="New shell" onClick={() => view()}>
+					<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+						<path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="1.5" />
+					</svg>
 				</Button>
 				<span class="spacer" />
 				<div class="bar-actions">

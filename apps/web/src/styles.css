@@ -27,6 +27,17 @@
 	--mono: "IBM Plex Mono", ui-monospace, monospace;
 	--radius: 2px;
 	--ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+	--motion: 1;
+	--t-press: calc(60ms * var(--motion));
+	--t-hover: calc(80ms * var(--motion));
+	--t-in: calc(150ms * var(--motion));
+	--t-out: calc(100ms * var(--motion));
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--motion: 0;
+	}
 }
 
 * {
@@ -135,39 +146,30 @@ a:hover {
 
 .led {
 	display: inline-block;
-	width: 7px;
-	height: 7px;
+	width: 8px;
+	height: 8px;
 	border-radius: 50%;
-	background: var(--muted);
-	box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.03);
+	border: 1.5px solid var(--muted);
 	flex: none;
 }
 
 .led[data-state="frozen"] {
-	background: var(--frost);
-	box-shadow: 0 0 10px rgba(143, 227, 240, 0.7);
+	border-color: var(--frost);
 }
 
 .led[data-state="thawing"] {
-	background: var(--amber);
-	box-shadow: 0 0 10px rgba(255, 181, 71, 0.7);
-	animation: pulse 0.9s ease-in-out infinite;
+	border-color: var(--amber);
+	background: linear-gradient(90deg, var(--amber) 50%, transparent 50%);
 }
 
 .led[data-state="running"] {
+	border-color: var(--signal);
 	background: var(--signal);
-	box-shadow: 0 0 10px rgba(110, 240, 162, 0.6);
 }
 
 .led[data-state="error"] {
+	border-color: var(--alarm);
 	background: var(--alarm);
-	box-shadow: 0 0 10px rgba(255, 107, 95, 0.7);
-}
-
-@keyframes pulse {
-	50% {
-		opacity: 0.35;
-	}
 }
 
 .button {
@@ -185,9 +187,14 @@ a:hover {
 	text-transform: uppercase;
 	cursor: pointer;
 	transition:
-		background 0.2s var(--ease),
-		border-color 0.2s var(--ease),
-		color 0.2s var(--ease);
+		background var(--t-hover) ease-out,
+		border-color var(--t-hover) ease-out,
+		color var(--t-hover) ease-out,
+		transform var(--t-press) ease-out;
+}
+
+.button:active:not(:disabled) {
+	transform: translateY(1px);
 }
 
 .button:hover:not(:disabled) {
@@ -286,20 +293,54 @@ a:hover {
 
 .reveal {
 	opacity: 0;
-	transform: translateY(10px);
-	animation: rise 0.8s var(--ease) forwards;
+	transform: translateY(6px);
+	animation: rise calc(400ms * var(--motion)) ease-out forwards;
 }
 
 .reveal:nth-child(2) {
-	animation-delay: 0.08s;
+	animation-delay: calc(50ms * var(--motion));
 }
 
 .reveal:nth-child(3) {
-	animation-delay: 0.16s;
+	animation-delay: calc(100ms * var(--motion));
 }
 
-.reveal:nth-child(4) {
-	animation-delay: 0.24s;
+.crew-link {
+	font: 500 12px/1 var(--mono);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.crew-link:hover {
+	color: var(--ice);
+}
+
+.glints {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.glint {
+	position: absolute;
+	width: 3px;
+	height: 3px;
+	background: var(--ice);
+	opacity: 0;
+	box-shadow: 0 0 6px 1px rgba(230, 251, 255, 0.6);
+}
+
+.glint[data-frame="1"] {
+	opacity: 0.25;
+}
+
+.glint[data-frame="2"] {
+	opacity: 0.6;
+}
+
+.glint[data-frame="3"] {
+	opacity: 1;
 }
 
 @keyframes rise {
@@ -430,16 +471,12 @@ a:hover {
 .manifest article {
 	padding: 26px 24px 28px;
 	background: var(--hull-2);
-	transition: background 0.25s var(--ease);
-}
-
-.manifest article:hover {
-	background: #0e242a;
 }
 
 .manifest h3 {
 	display: flex;
 	align-items: center;
+	justify-content: space-between;
 	gap: 10px;
 	margin: 12px 0 8px;
 	font: 600 20px/1.1 var(--display);
@@ -527,6 +564,26 @@ footer {
 	border-bottom-color: var(--frost);
 }
 
+.tab.icon {
+	justify-content: center;
+	width: 36px;
+	padding: 0;
+}
+
+.tab.icon svg {
+	display: block;
+}
+
+.state {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font: 500 11px/1 var(--mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
 .tab .viewers {
 	color: var(--frost-dim);
 }
@@ -587,16 +644,57 @@ footer {
 	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
+.sheet {
+	transition:
+		opacity var(--t-in) ease-out,
+		transform var(--t-in) ease-out;
+}
+
 .sheet[data-starting-style],
 .sheet[data-ending-style] {
 	opacity: 0;
-	transform: translateY(6px);
+	transform: translateY(-4px);
 }
 
-.sheet {
-	transition:
-		opacity 0.2s var(--ease),
-		transform 0.2s var(--ease);
+.sheet[data-ending-style] {
+	transition-duration: var(--t-out);
+	transition-timing-function: ease-in;
+}
+
+.sheet > .button,
+.sheet > .filling {
+	justify-content: center;
+}
+
+.button.filling,
+.button.filling:hover:not(:disabled) {
+	position: relative;
+	overflow: hidden;
+	border-color: var(--line-strong);
+	background: rgba(143, 227, 240, 0.08);
+	color: var(--ice);
+	cursor: default;
+}
+
+.filling .filling-track {
+	position: absolute;
+	inset: 0;
+}
+
+.filling .filling-bar {
+	height: 100%;
+	width: var(--progress-value, 0%);
+	background: rgba(143, 227, 240, 0.35);
+	transition: width var(--t-in) linear;
+}
+
+.filling:not([data-value]) .filling-bar {
+	width: 30%;
+	animation: scan 1.2s ease-in-out infinite;
+}
+
+.filling .filling-label {
+	position: relative;
 }
 
 .sheet.dialog {
@@ -815,19 +913,6 @@ footer {
 	color: var(--ice);
 }
 
-.progress {
-	height: 2px;
-	margin: 18px 0 4px;
-	background: var(--line);
-	overflow: hidden;
-}
-
-.progress > div {
-	height: 100%;
-	background: linear-gradient(90deg, var(--frost-dim), var(--frost));
-	transition: width 0.2s linear;
-}
-
 .error {
 	color: var(--alarm);
 	font: 400 13px/1.5 var(--mono);
@@ -874,10 +959,11 @@ footer {
 	}
 
 	.bar-actions {
-		width: 100%;
+		width: calc(100% + 12px);
+		margin: 0 -6px;
 		justify-content: flex-end;
 		border-top: 1px solid var(--line);
-		padding: 4px 0;
+		padding: 4px 6px;
 	}
 
 	.wide {

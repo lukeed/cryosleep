@@ -1,5 +1,14 @@
 import { Button } from "@ui-sdk/solid/button";
-import { createSignal, For, lazy, Loading, Match, Switch } from "solid-js";
+import {
+	createSignal,
+	For,
+	lazy,
+	Loading,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+} from "solid-js";
 
 const Console = lazy(() => import("../components/console"), {
 	export: "Console",
@@ -43,12 +52,71 @@ const CREW = [
 	},
 ];
 
+const GLINTS = 9;
+
+/** A seeded number from 0 to 1 for `n`, the same on every visit. */
+function hash(n: number): number {
+	n = n ^ 61 ^ (n >>> 16);
+	n = n + (n << 3);
+	n ^= n >>> 4;
+	n = Math.imul(n, 0x27d4eb2d);
+	return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+}
+
+/** Points of frost that glint in three stepped frames, never together. Still under reduced motion, paused off screen. */
+function Glints() {
+	let box!: HTMLDivElement;
+	onSettled(() => {
+		let dots = [...box.children].filter((e) => e instanceof HTMLElement);
+		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			for (let d of dots) d.dataset.frame = "1";
+			return;
+		}
+		let seen = true;
+		let watch = new IntersectionObserver(
+			(e) => (seen = e.some((x) => x.isIntersecting)),
+		);
+		watch.observe(box);
+		let raf = 0;
+		let frame = (t: number) => {
+			raf = requestAnimationFrame(frame);
+			if (!seen || document.hidden) return;
+			let step = Math.floor(t / 140);
+			dots.forEach((d, k) => {
+				let period = 24 + Math.floor(hash(k * 31 + 9) * 20);
+				let at = (step + Math.floor(hash(k * 17 + 3) * period)) % period;
+				d.dataset.frame = at < 3 ? String([1, 3, 2][at]) : "0";
+			});
+		};
+		raf = requestAnimationFrame(frame);
+		return () => {
+			cancelAnimationFrame(raf);
+			watch.disconnect();
+		};
+	});
+	return (
+		<div class="glints" ref={box} aria-hidden="true">
+			<For each={Array.from({ length: GLINTS }, (_, k) => k)}>
+				{(k) => (
+					<i
+						class="glint"
+						style={{
+							left: `${8 + hash(k * 7 + 1) * 84}%`,
+							top: `${8 + hash(k * 13 + 5) * 84}%`,
+						}}
+					/>
+				)}
+			</For>
+		</div>
+	);
+}
+
 /** The front page: what cryosleep is, and a capsule that thaws into a real machine. */
 export function Landing() {
 	let [state, setState] = createSignal<
 		"frozen" | "thawing" | "running" | "moved" | "error"
 	>("frozen");
-	let [stage, setStage] = createSignal("standing by");
+	let [stage, setStage] = createSignal("frozen");
 	let [local, setLocal] = createSignal<Local | undefined>();
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let [error, setError] = createSignal("");
@@ -71,9 +139,6 @@ export function Landing() {
 		<main class="shell">
 			<section class="hero">
 				<div>
-					<span class="label reveal">
-						Linux in a tab · real kernel · no server
-					</span>
 					<h1 class="reveal">
 						A running machine is a <em>file you can send.</em>
 					</h1>
@@ -82,18 +147,9 @@ export function Landing() {
 						another device, or put a crew at the keyboard. Everything runs in
 						your browser.
 					</p>
-					<div class="reveal" style={{ display: "flex", gap: "10px" }}>
-						<Button
-							class="button primary"
-							disabled={state() !== "frozen"}
-							onClick={thaw}
-						>
-							Thaw a machine
-						</Button>
-						<a class="button" href="#crew">
-							Meet the crew
-						</a>
-					</div>
+					<a class="crew-link reveal" href="#crew">
+						Meet the crew ↓
+					</a>
 				</div>
 				<div class="capsule panel reveal" data-state={state()}>
 					<Switch>
@@ -113,6 +169,9 @@ export function Landing() {
 					</Switch>
 					<div class="frost">
 						<div class="crystals" />
+						<Show when={state() === "frozen"}>
+							<Glints />
+						</Show>
 						<div class="pod-card">
 							<span class="label">pod 01 · alpine 3.24 · 512 MiB</span>
 							<span class="status">
@@ -163,8 +222,11 @@ export function Landing() {
 						<article>
 							<span class="label">@cryosleep/{c.name}</span>
 							<h3>
-								<span class="led" data-state={c.state} />
 								{c.name}
+								<span class="state">
+									<span class="led" data-state={c.state} />
+									{c.state}
+								</span>
 							</h3>
 							<p>{c.text}</p>
 						</article>
