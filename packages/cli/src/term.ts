@@ -1,3 +1,5 @@
+import * as filter from "./filter";
+
 import type { Pty } from "unkernel";
 
 /**
@@ -20,10 +22,11 @@ export async function attach(pty: Pty): Promise<"ended" | "detached"> {
 		void pty.write(new Uint8Array(chunk));
 	};
 	stdin.on("data", onData);
+	let clean = filter.create();
 	let reader = pty.output.getReader();
 	void (async () => {
 		for (let r = await reader.read(); !r.done; r = await reader.read())
-			process.stdout.write(r.value);
+			process.stdout.write(clean(r.value));
 	})().catch(() => {});
 	let result = await Promise.race([
 		pty.ended.then(() => "ended" as const),

@@ -22,7 +22,8 @@ const HELP = `
     -m, --memory     Guest memory in MiB  (default 1024)
     -s, --share      run: freeze the machine into a link when you detach
     -x, --exec       open: run one command instead of attaching, then exit
-        --offline    Boot without network
+        --offline    run: boot without network
+        --net        open: give the thawed machine network (off by default: a stranger's pod could reach your LAN)
         --api        API origin  (default https://api.cryosleep.dev)
     -v, --version    Displays current version
     -h, --help       Displays this message
@@ -44,6 +45,7 @@ try {
 			share: { type: "boolean", short: "s", default: false },
 			exec: { type: "string", short: "x" },
 			offline: { type: "boolean", default: false },
+			net: { type: "boolean", default: false },
 			api: {
 				type: "string",
 				default: process.env.CRYOSLEEP_API ?? "https://api.cryosleep.dev",
@@ -69,7 +71,7 @@ if (values.help || !command) {
 
 let api = values.api;
 let say = (line: string) => process.stderr.write(`~> ${line}\n`);
-let net = values.offline ? undefined : directBackend();
+let DISTROS = ["alpine", "debian"];
 
 async function shell(
 	vm: KernelInstance,
@@ -105,7 +107,7 @@ try {
 		let vm = await createKernel({
 			distro: await fetchDistro(distro),
 			memoryMiB: memory,
-			net,
+			net: values.offline ? undefined : directBackend(),
 		});
 		let how = await shell(vm);
 		if (values.share && how === "detached") {
@@ -122,10 +124,14 @@ try {
 		say("thawing");
 		let token = await auth.token(api);
 		let pod = await blackbox.open(arg, { api, token });
-		let image = pod.manifest.distro
-			? await fetchDistro(pod.manifest.distro.name)
-			: undefined;
-		let vm = await shuttle.resume(pod, { distro: image, net });
+		let name = pod.manifest.distro?.name;
+		if (name !== undefined && !DISTROS.includes(name))
+			fail(`This machine runs ${name}, which cryosleep cannot thaw`);
+		let image = name ? await fetchDistro(name) : undefined;
+		let vm = await shuttle.resume(pod, {
+			distro: image,
+			net: values.net ? directBackend() : undefined,
+		});
 		if (values.exec !== undefined) {
 			let r = await vm.exec("sh", ["-lc", values.exec]);
 			process.stdout.write(r.stdout);
