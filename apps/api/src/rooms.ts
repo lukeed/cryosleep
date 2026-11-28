@@ -6,7 +6,7 @@ import type { Env } from "./env";
 
 const ID = /^[0-9a-f]{64}$/;
 
-/** POST /api/rooms { id }: opens a room. The id is sha256 of the secret in the link, which the server never sees. */
+/** POST /api/rooms { id }: opens a room. The id is sha256(sha256(secret)); the secret stays in the link. */
 export async function create(request: Request, env: Env): Promise<Response> {
 	let who =
 		(await auth.principal(request, env)) ??
@@ -14,7 +14,7 @@ export async function create(request: Request, env: Env): Promise<Response> {
 	if (who.kind === "ci") http.fail(403, "CI cannot open rooms");
 	let body = await http.body(request);
 	if (typeof body.id !== "string" || !ID.test(body.id))
-		http.fail(400, "id must be the hex SHA-256 of the room secret");
+		http.fail(400, "id must be the hex SHA-256 of the room proof");
 	let limits = LIMITS[who.plan];
 	let key = who.kind === "anon" ? `rooms:ip:${who.ip}` : `rooms:${who.owner}`;
 	let full = await take(

@@ -32,11 +32,15 @@ async function sha(text: string): Promise<string> {
 		.join("");
 }
 
+async function proof(secret: string): Promise<string> {
+	return sha(secret);
+}
+
 async function open(
 	secret: string,
 	headers: Record<string, string> = { authorization: `Bearer ${access}` },
 ): Promise<{ status: number; id: string }> {
-	let id = await sha(secret);
+	let id = await sha(await proof(secret));
 	let res = await w.fetch("/api/rooms", {
 		method: "POST",
 		body: JSON.stringify({ id }),
@@ -104,7 +108,11 @@ describe("rooms", () => {
 		expect(await early.closed).toBe(4001);
 		let wrong = await connect(id);
 		wrong.send(
-			JSON.stringify({ t: "join", secret: "wrong secret", name: "x" }),
+			JSON.stringify({
+				t: "join",
+				proof: await proof("wrong secret"),
+				name: "x",
+			}),
 		);
 		expect(await wrong.closed).toBe(4003);
 	});
@@ -115,12 +123,16 @@ describe("rooms", () => {
 		expect(status).toBe(201);
 
 		let alice = await connect(id);
-		alice.send(JSON.stringify({ t: "join", secret, name: "alice" }));
+		alice.send(
+			JSON.stringify({ t: "join", proof: await proof(secret), name: "alice" }),
+		);
 		let a = await alice.next("welcome");
 		expect(a).toMatchObject({ peers: [], host: null, ice: [] });
 
 		let bob = await connect(id);
-		bob.send(JSON.stringify({ t: "join", secret, name: "bob" }));
+		bob.send(
+			JSON.stringify({ t: "join", proof: await proof(secret), name: "bob" }),
+		);
 		let b = await bob.next("welcome");
 		expect(b.peers).toEqual([{ id: a.you, name: "alice", host: false }]);
 		expect(await alice.next("peer")).toEqual({

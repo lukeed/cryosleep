@@ -43,7 +43,7 @@ function peerId(): string {
 
 /**
  * One bridge room: WebRTC signaling, host election and hand-off, and a relay for peers that cannot connect directly.
- * The room id is sha256(secret); joining proves the secret, which only the link holds.
+ * The link holds a secret s. The room id is sha256(sha256(s)), and joining sends sha256(s) as proof, so the server never learns s.
  */
 export class Room extends DurableObject<Env> {
 	#ice: { servers: unknown; until: number } | undefined;
@@ -149,9 +149,13 @@ export class Room extends DurableObject<Env> {
 
 	async #join(ws: WebSocket, peer: Peer, message: Message): Promise<void> {
 		let id = await this.ctx.storage.get<string>("id");
-		let secret = typeof message.secret === "string" ? message.secret : "";
-		if (!id || (await auth.sha256(secret)) !== id)
-			return ws.close(4003, "wrong room secret");
+		let proof = typeof message.proof === "string" ? message.proof : "";
+		if (
+			!id ||
+			!/^[0-9a-f]{64}$/.test(proof) ||
+			(await auth.sha256(proof)) !== id
+		)
+			return ws.close(4003, "wrong room proof");
 		if (this.#joined().length >= MAX_PEERS)
 			return ws.close(4029, "room is full");
 		let name =
