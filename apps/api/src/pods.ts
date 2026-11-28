@@ -6,7 +6,7 @@ import type { Principal } from "./auth";
 import type { Env } from "./env";
 import type { Quota } from "./limits";
 
-export const PART_SIZE = 32 * 1024 * 1024;
+export const PART_SIZE = 8 * 1024 * 1024;
 const UPLOAD_TTL = 2 * 3600;
 const ID = /^[A-Za-z0-9_-]{22}$/;
 
