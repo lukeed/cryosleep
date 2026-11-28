@@ -68,9 +68,12 @@ export function create(options: Options = {}): Wisp {
 				{
 					send: (data) => ws.send(data),
 					close: (code, reason) => ws.close(code, reason),
-					async ready() {
-						while (ws.bufferedAmount > HIGH_WATER)
-							await new Promise((r) => setTimeout(r, POLL));
+					ready() {
+						if (ws.bufferedAmount <= HIGH_WATER) return;
+						return (async () => {
+							while (ws.bufferedAmount > HIGH_WATER)
+								await new Promise((r) => setTimeout(r, POLL));
+						})();
 					},
 				},
 				{ v2: ws.protocol !== "", request },

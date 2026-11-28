@@ -42,8 +42,8 @@ export namespace Dialer {
 export type Socket = {
 	send(data: Uint8Array<ArrayBuffer>): void;
 	close(code?: number, reason?: string): void;
-	/** Resolves when the socket can take more. The session waits on it before it sends stream data. */
-	ready?(): Promise<void> | void;
+	/** A promise while the socket has too much queued, `undefined` when it can take more. The session checks it before each DATA it sends. */
+	ready?(): Promise<void> | undefined;
 };
 
 /** What the hooks know about a session: the upgrade request, and the user once authenticated. */
@@ -202,7 +202,8 @@ export function create<R>(dialer: Dialer, options: Options<R> = {}): Server<R> {
 						if (options.meter && !options.meter(r.value.length, "down", meta))
 							return end(id, s, Reason.Throttled);
 						for (let at = 0; at < r.value.length; at += MAX_DATA) {
-							await socket.ready?.();
+							let wait = socket.ready?.();
+							if (wait) await wait;
 							if (s.done) return;
 							send({
 								kind: Kind.Data,
