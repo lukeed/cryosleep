@@ -177,6 +177,7 @@ export async function refresh(request: Request, env: Env): Promise<Response> {
 		(request.headers.get("content-type")?.includes("json")
 			? (await http.body(request)).refresh
 			: undefined);
+	if (given === undefined) return new Response(null, { status: 204 });
 	if (typeof given !== "string" || !given) http.fail(401, "Not signed in");
 	let hash = await auth.sha256(given);
 	let row = await env.DB.prepare(

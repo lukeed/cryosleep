@@ -189,6 +189,11 @@ describe("cli sign-in", () => {
 		expect(bad.status).toBe(401);
 	});
 
+	test("answers 204 when there is no refresh token at all", async () => {
+		let res = await w.fetch("/auth/refresh", { method: "POST" });
+		expect(res.status).toBe(204);
+	});
+
 	test("logout forgets the refresh token", async () => {
 		let pair = (await (
 			await w.fetch("/auth/token", {
