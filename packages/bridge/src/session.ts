@@ -16,11 +16,14 @@ export type Hosting = {
 };
 
 /**
- * Hosts `vm` in the room: claims the host role and shares its terminals with every peer, now and later.
- * @example let hosting = bridge.serve(room, vm);
+ * Hosts `vm` in the room: claims the host role and shares its terminals with every peer, now and later. Pass the intercom host that already serves this tab, so everyone shares the same sessions.
+ * @example let hosting = bridge.serve(room, vm, localHost);
  */
-export function serve(room: Room, vm: Hosted): Hosting {
-	let host = intercom.host(vm);
+export function serve(
+	room: Room,
+	vm: Hosted,
+	host: Host = intercom.host(vm),
+): Hosting {
 	let active = true;
 	let joined = new Set<string>();
 	let add = async (id: string) => {
