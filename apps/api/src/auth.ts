@@ -35,7 +35,10 @@ export type Principal =
 			owner: string;
 	  };
 
-function key(env: Env): Uint8Array {
+/** What signing and checking tokens needs, so other workers can share it. */
+export type Keys = Pick<Env, "TOKEN_SECRET" | "API_ORIGIN">;
+
+function key(env: Keys): Uint8Array {
 	return new TextEncoder().encode(env.TOKEN_SECRET);
 }
 
@@ -44,7 +47,7 @@ function key(env: Env): Uint8Array {
  * @example await auth.sign(env, "upload", podId, 7200, { owner })
  */
 export function sign(
-	env: Env,
+	env: Keys,
 	typ: string,
 	sub: string,
 	seconds: number,
@@ -65,7 +68,7 @@ export function sign(
  * @example let claims = await auth.verify(env, token, "upload");
  */
 export async function verify(
-	env: Env,
+	env: Keys,
 	token: string,
 	typ: string,
 ): Promise<Record<string, unknown> & { sub: string }> {
