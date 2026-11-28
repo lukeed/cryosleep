@@ -63,7 +63,7 @@ function field(value: unknown, key: string): unknown {
 }
 
 /**
- * Connects to a host over `channel` and resolves once the host has said hello.
+ * Connects to a host over `channel` and resolves once the host has said hello. Hello repeats until then, so a host that is still starting up gets it.
  * @example let c = await intercom.client(channel, { name: "luke" }); let t = await c.open({ cols: 80, rows: 24 });
  */
 export function client(
@@ -172,7 +172,11 @@ export function client(
 		for (let p of pending.splice(0)) p.reject(new Error("channel closed"));
 	});
 
-	channel.send(frame.encode(Kind.Hello, 0, { name: options.name ?? "guest" }));
+	let hello = () => channel.send(frame.encode(Kind.Hello, 0, { name: options.name ?? "guest" }));
+	let again = setInterval(hello, 500);
+	void ready.then(() => clearInterval(again));
+	void channel.closed.then(() => clearInterval(again));
+	hello();
 
 	let api: Client = {
 		sessions: () => list,
