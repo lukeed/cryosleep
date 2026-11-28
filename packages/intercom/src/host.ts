@@ -69,6 +69,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
  */
 export function host(vm: Machine, options: Options = {}): Host {
 	let { scrollback = 256 * 1024, limit = 9 } = options;
+	let streamsPerViewer = 16;
 	let shared = new Map<string, Shared>();
 	let viewers = new Set<Viewer>();
 	let counter = 0;
@@ -166,6 +167,8 @@ export function host(vm: Machine, options: Options = {}): Host {
 		v.channel.send(frame.encode(Kind.Error, 0, { message }));
 
 	let open = async (v: Viewer, body: Record<string, unknown>) => {
+		if (v.streams.size >= streamsPerViewer)
+			return fail(v, `at most ${streamsPerViewer} open sessions per viewer`);
 		if (!isSize(body))
 			return fail(v, "open needs whole-number cols and rows from 1 to 1000");
 		let size = { cols: Number(body.cols), rows: Number(body.rows) };

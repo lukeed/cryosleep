@@ -50,7 +50,7 @@ for (let name of names) {
 		outdir: join(dir, "dist"),
 		target: pkg.bin ? "node" : "browser",
 		format: "esm",
-		external: [...external, "@cryosleep/*"],
+		external: pkg.bin ? external : [...external, "@cryosleep/*"],
 		plugins: [inlineVersion],
 		minify: false,
 	});

@@ -87,7 +87,7 @@ export async function prepare(options: Options): Promise<Shared> {
 		await must(
 			vm,
 			"copying the project",
-			`mkdir -p ${dir} && cp -a /mnt/project/. ${dir}/`,
+			`mkdir -p ${dir} && tar -C /mnt/project --exclude=./.git -cf - . | tar -C ${dir} -xf -`,
 		);
 		await mount.unmount();
 

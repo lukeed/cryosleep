@@ -6,7 +6,7 @@ import {
 	setDefaultTimeout,
 	test,
 } from "bun:test";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,6 +71,11 @@ describe("preflight", () => {
 	test("freezes a built project with a shell waiting in it, and cleans up when the PR closes", async () => {
 		let root = await mkdtemp(join(tmpdir(), "preflight-demo-"));
 		await writeFile(join(root, "build.sh"), "echo built-$((6*7)) > out.txt\n");
+		await mkdir(join(root, ".git"));
+		await writeFile(
+			join(root, ".git/config"),
+			'[http "https://github.com/"]\n\textraheader = AUTHORIZATION: basic c2VjcmV0\n',
+		);
 		let shared = await prepare({
 			root,
 			run: "sh build.sh",
@@ -100,14 +105,19 @@ describe("preflight", () => {
 			let term = await client.open({ cols: 80, rows: 24, session: shell.id });
 			let text = "";
 			let reader = term.output.getReader();
-			term.write("cat out.txt; pgrep -x sleep >/dev/null && echo server-up\n");
+			term.write(
+				"cat out.txt; test -e .git && echo has-git || echo no-git; pgrep -x sleep >/dev/null && echo server-up\n",
+			);
 			let end = Date.now() + 20_000;
-			while (!/built-42[\s\S]*server-up/.test(text) && Date.now() < end) {
+			while (
+				!/built-42[\s\S]*-git[\s\S]*server-up/.test(text) &&
+				Date.now() < end
+			) {
 				let r = await reader.read();
 				if (r.done) break;
 				text += new TextDecoder().decode(r.value);
 			}
-			expect(text).toMatch(/built-42[\s\S]*server-up/);
+			expect(text).toMatch(/built-42[\s\S]*no-git[\s\S]*server-up/);
 		} finally {
 			vm.stop();
 		}

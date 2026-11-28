@@ -151,6 +151,8 @@ function frame(kind: number, body: Uint8Array): Uint8Array {
 }
 
 export type TransferOptions = {
+	/** The largest pod `accept` takes, in bytes. @default 1 GiB */
+	max?: number;
 	/** A pod key both sides know (eg the bridge room secret). Without it, a fresh key travels with the pod: only safe on a direct, encrypted channel. */
 	key?: string;
 	progress?: (bytes: number, total: number) => void;
@@ -216,6 +218,10 @@ export function accept(
 		if (kind === META) {
 			meta = header(body);
 			if (!meta) return reject(new Error("Bad pod header"));
+			if (meta.size > (options.max ?? 2 ** 30))
+				return reject(
+					new Error(`The pod is ${meta.size} bytes, over the limit`),
+				);
 			parts = [];
 			got = 0;
 		} else if (kind === DATA && meta) {

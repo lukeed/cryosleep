@@ -36,6 +36,7 @@ runs:
       shell: bash
       run: npx --yes @cryosleep/preflight@0.0.0
       env:
+        NPM_CONFIG_IGNORE_SCRIPTS: "true"
         INPUT_RUN: ${{ inputs.run }}
         INPUT_START: ${{ inputs.start }}
         INPUT_DISTRO: ${{ inputs.distro }}

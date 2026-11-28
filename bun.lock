@@ -85,9 +85,11 @@
         "cryosleep": "dist/bin.js",
       },
       "dependencies": {
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+      "devDependencies": {
         "@cryosleep/blackbox": "workspace:*",
         "@cryosleep/shuttle": "workspace:*",
-        "unkernel": "0.2.0-261127-3b71fa5",
       },
     },
     "packages/intercom": {
@@ -120,12 +122,12 @@
         "cryosleep-preflight": "dist/bin.js",
       },
       "dependencies": {
-        "@cryosleep/blackbox": "workspace:*",
-        "@cryosleep/shuttle": "workspace:*",
         "unkernel": "0.2.0-261127-3b71fa5",
       },
       "devDependencies": {
+        "@cryosleep/blackbox": "workspace:*",
         "@cryosleep/intercom": "workspace:*",
+        "@cryosleep/shuttle": "workspace:*",
         "jose": "6.2.18",
       },
     },
