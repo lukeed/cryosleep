@@ -57,6 +57,21 @@
         "unkernel": "0.2.0-261127-3b71fa5",
       },
     },
+    "packages/shuttle": {
+      "name": "@cryosleep/shuttle",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cryosleep/blackbox": "workspace:*",
+        "@cryosleep/intercom": "workspace:*",
+        "@cryosleep/pod": "workspace:*",
+      },
+      "devDependencies": {
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+      "peerDependencies": {
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+    },
   },
   "packages": {
     "@cloudflare/kv-asset-handler": ["@cloudflare/kv-asset-handler@0.5.1", "", {}, "sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww=="],
@@ -84,6 +99,8 @@
     "@cryosleep/intercom": ["@cryosleep/intercom@workspace:packages/intercom"],
 
     "@cryosleep/pod": ["@cryosleep/pod@workspace:packages/pod"],
+
+    "@cryosleep/shuttle": ["@cryosleep/shuttle@workspace:packages/shuttle"],
 
     "@cspotcode/source-map-support": ["@cspotcode/source-map-support@0.8.1", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.9" } }, "sha512-IchNf6dN4tHoMFIn/7OE8LWZ19Y6q/67Bmf6vnGREv8RSbBVb9LPJxEcnwrcwX6ixSvaiGoomAUvu4YSxXrVgw=="],
 
