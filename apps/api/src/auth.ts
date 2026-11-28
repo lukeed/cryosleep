@@ -10,6 +10,10 @@ const jwks = createRemoteJWKSet(new URL(`${GITHUB_OIDC}/.well-known/jwks`));
 
 export const ACCESS_TTL = 15 * 60;
 export const REFRESH_TTL = 30 * 86_400;
+/** A sign-in lasts at most this long, however often it is refreshed. */
+export const SESSION_TTL = 90 * 86_400;
+/** A refresh token reused this soon after rotation is a second tab racing, not theft. */
+export const REUSE_GRACE = 30_000;
 
 /** Who is calling. */
 export type Principal =
@@ -18,6 +22,7 @@ export type Principal =
 			kind: "ci";
 			repo: string;
 			repoId: string;
+			ownerId: string;
 			pr: number | undefined;
 			plan: "ci";
 			owner: string;
@@ -95,13 +100,19 @@ async function oidc(env: Env, token: string): Promise<Principal> {
 	}
 	let repo = payload.repository;
 	let repoId = payload.repository_id;
-	if (typeof repo !== "string" || typeof repoId !== "string")
+	let ownerId = payload.repository_owner_id;
+	if (
+		typeof repo !== "string" ||
+		typeof repoId !== "string" ||
+		typeof ownerId !== "string"
+	)
 		http.fail(401, "The OIDC token has no repository");
 	let pr = /^refs\/pull\/(\d+)\//.exec(String(payload.ref ?? ""))?.[1];
 	return {
 		kind: "ci",
 		repo,
 		repoId,
+		ownerId,
 		pr: pr ? Number(pr) : undefined,
 		plan: "ci",
 		owner: `repo:${repoId}`,
@@ -145,7 +156,7 @@ export async function anonymous(
 ): Promise<Principal> {
 	let token = request.headers.get("cf-turnstile-response");
 	if (!token) http.fail(401, "Sign in, or pass the Turnstile check");
-	let ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+	let ip = network(request.headers.get("cf-connecting-ip") ?? "unknown");
 	let form = new FormData();
 	form.set("secret", env.TURNSTILE_SECRET);
 	form.set("response", token);
@@ -170,6 +181,24 @@ export async function anonymous(
 		plan: "anon",
 		owner: `ip:${ip}`,
 	};
+}
+
+/**
+ * The quota key for an address: IPv4 as is, IPv6 by its /64, since one host gets a whole /64 to rotate through.
+ * @example auth.network("2001:db8:1:2:3:4:5:6") // "2001:db8:1:2::/64"
+ */
+export function network(ip: string): string {
+	if (!ip.includes(":")) return ip;
+	let [head = "", tail = ""] = ip.toLowerCase().split("::");
+	let left = head ? head.split(":") : [];
+	let right = tail ? tail.split(":") : [];
+	let groups = ip.includes("::")
+		? [...left, ...Array(8 - left.length - right.length).fill("0"), ...right]
+		: left;
+	return `${groups
+		.slice(0, 4)
+		.map((g) => g.replace(/^0+(?=.)/, ""))
+		.join(":")}::/64`;
 }
 
 /**

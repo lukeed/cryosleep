@@ -56,6 +56,7 @@ function oidc(): Promise<string> {
 	return new SignJWT({
 		repository: "lukeed/demo",
 		repository_id: "77",
+		repository_owner_id: "7",
 		ref: "refs/pull/3/merge",
 	})
 		.setProtectedHeader({ alg: "RS256", kid: "k" })

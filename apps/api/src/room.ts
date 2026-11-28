@@ -5,6 +5,9 @@ import * as auth from "./auth";
 import type { Env } from "./env";
 
 const MAX_PEERS = 16;
+const MAX_SOCKETS = 32;
+const MAX_SIGNAL = 16 * 1024;
+const FLUSH_BYTES = 1024 * 1024;
 const RELAY_BYTES_PER_DAY = 2 * 1024 ** 3;
 const IDLE = 24 * 3600 * 1000;
 const PEER = /^[a-z0-9]{8}$/;
@@ -70,6 +73,8 @@ export class Room extends DurableObject<Env> {
 			return new Response("Expected a WebSocket", { status: 426 });
 		if (!(await this.ctx.storage.get("id")))
 			return new Response("No such room", { status: 404 });
+		if (this.ctx.getWebSockets().length >= MAX_SOCKETS)
+			return new Response("This room is full", { status: 429 });
 		let [client, server] = Object.values(new WebSocketPair());
 		this.ctx.acceptWebSocket(server!);
 		server!.serializeAttachment({
@@ -132,19 +137,29 @@ export class Room extends DurableObject<Env> {
 		return servers;
 	}
 
+	#relay: { day: string; bytes: number; saved: number } | undefined;
+
+	/** Counts relayed bytes against the daily budget in memory, and saves the count every MiB. */
 	#charge(bytes: number): boolean {
 		let day = new Date().toISOString().slice(0, 10);
-		let row = this.ctx.storage.sql
-			.exec<{ bytes: number }>(
-				`INSERT INTO relay (day, bytes) VALUES (?1, ?2)
-				ON CONFLICT (day) DO UPDATE SET bytes = bytes + excluded.bytes WHERE bytes + excluded.bytes <= ?3
-				RETURNING bytes`,
+		if (this.#relay?.day !== day) {
+			let row = this.ctx.storage.sql
+				.exec<{ bytes: number }>("SELECT bytes FROM relay WHERE day = ?1", day)
+				.toArray()[0];
+			this.#relay = { day, bytes: row?.bytes ?? 0, saved: row?.bytes ?? 0 };
+		}
+		let relay = this.#relay;
+		if (relay.bytes + bytes > RELAY_BYTES_PER_DAY) return false;
+		relay.bytes += bytes;
+		if (relay.bytes - relay.saved >= FLUSH_BYTES) {
+			this.ctx.storage.sql.exec(
+				"INSERT INTO relay (day, bytes) VALUES (?1, ?2) ON CONFLICT (day) DO UPDATE SET bytes = excluded.bytes",
 				day,
-				bytes,
-				RELAY_BYTES_PER_DAY,
-			)
-			.toArray();
-		return row.length > 0;
+				relay.bytes,
+			);
+			relay.saved = relay.bytes;
+		}
+		return true;
 	}
 
 	async #join(ws: WebSocket, peer: Peer, message: Message): Promise<void> {
@@ -202,8 +217,9 @@ export class Room extends DurableObject<Env> {
 			return ws.close(4001, "join first");
 		}
 		if (msg.t === "signal" && typeof msg.to === "string" && PEER.test(msg.to)) {
+			let size = message.length;
 			let target = this.#joined().find(([, p]) => p.id === msg.to)?.[0];
-			if (target)
+			if (target && size <= MAX_SIGNAL && this.#charge(size))
 				this.#send(target, { t: "signal", from: peer.id, data: msg.data });
 		} else if (msg.t === "claim") {
 			if (this.#host() !== null)

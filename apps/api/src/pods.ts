@@ -1,6 +1,6 @@
 import * as auth from "./auth";
 import * as http from "./http";
-import { ANON_BUDGET, LIMITS, take } from "./limits";
+import { ANON_BUDGET, CI_BUDGET, LIMITS, OWNER_BUDGET, take } from "./limits";
 
 import type { Principal } from "./auth";
 import type { Env } from "./env";
@@ -41,18 +41,46 @@ function parts(row: Pick<Row, "size" | "part_size">): number {
 	return Math.max(1, Math.ceil(row.size / row.part_size));
 }
 
-function isPublic(value: unknown): boolean {
-	if (typeof value !== "object" || value === null) return false;
-	let v = value as Record<string, unknown>;
+type PublicInfo = {
+	format: 1;
+	kernel: string;
+	distro: string | undefined;
+	memory: number;
+	cpus: number;
+};
+
+function whole(value: unknown, min: number, max: number): value is number {
 	return (
-		v.format === 1 &&
-		typeof v.kernel === "string" &&
-		/^[0-9a-f]{16}$/.test(v.kernel) &&
-		(v.distro === undefined ||
-			(typeof v.distro === "string" && /^[\w.-]{1,40}$/.test(v.distro))) &&
-		typeof v.memory === "number" &&
-		typeof v.cpus === "number"
+		typeof value === "number" &&
+		Number.isInteger(value) &&
+		value >= min &&
+		value <= max
 	);
+}
+
+/** The public description rebuilt from validated fields only, so nothing else a client sends is stored or served. */
+function toPublic(value: unknown): PublicInfo | undefined {
+	if (typeof value !== "object" || value === null) return;
+	let v = value as Record<string, unknown>;
+	if (
+		v.format !== 1 ||
+		typeof v.kernel !== "string" ||
+		!/^[0-9a-f]{16}$/.test(v.kernel)
+	)
+		return;
+	if (
+		v.distro !== undefined &&
+		(typeof v.distro !== "string" || !/^[a-z0-9]{1,20}$/.test(v.distro))
+	)
+		return;
+	if (!whole(v.memory, 16, 65536) || !whole(v.cpus, 1, 64)) return;
+	return {
+		format: 1,
+		kernel: v.kernel,
+		distro: v.distro,
+		memory: v.memory,
+		cpus: v.cpus,
+	};
 }
 
 function isParts(
@@ -75,6 +103,12 @@ function isParts(
 function quotas(who: Principal): Quota[] {
 	let limits = LIMITS[who.plan];
 	let own = { count: limits.podsPerDay, bytes: limits.bytesPerDay };
+	if (who.kind === "ci")
+		return [
+			{ key: "ci", ...CI_BUDGET },
+			{ key: `owner:${who.ownerId}`, ...OWNER_BUDGET },
+			{ key: who.owner, ...own },
+		];
 	if (who.kind !== "anon") return [{ key: who.owner, ...own }];
 	let list = [
 		{ key: "anon", ...ANON_BUDGET },
@@ -131,7 +165,8 @@ export async function create(request: Request, env: Env): Promise<Response> {
 			413,
 			`Pods on the ${who.plan} plan are at most ${limits.podBytes} bytes`,
 		);
-	if (!isPublic(body.public))
+	let description = toPublic(body.public);
+	if (!description)
 		http.fail(400, "public must be the pod's public description");
 	let full = await take(env.DB, quotas(who), size);
 	if (full)
@@ -151,7 +186,7 @@ export async function create(request: Request, env: Env): Promise<Response> {
 		size,
 		part_size: PART_SIZE,
 		upload_id: "",
-		public: JSON.stringify(body.public),
+		public: JSON.stringify(description),
 		repo: who.kind === "ci" ? who.repo : null,
 		pr: who.kind === "ci" ? (who.pr ?? null) : null,
 		created: now,
@@ -284,7 +319,7 @@ export async function data(
 		"content-type": "application/octet-stream",
 		"accept-ranges": "bytes",
 		etag: object.httpEtag,
-		"cache-control": `public, max-age=${Math.max(0, Math.floor((row.expires - Date.now()) / 1000))}, immutable`,
+		"cache-control": `private, max-age=${Math.max(0, Math.floor((row.expires - Date.now()) / 1000))}, immutable`,
 	});
 	if (!("body" in object)) return new Response(null, { status: 304, headers });
 	let range = object.range;
@@ -302,15 +337,22 @@ export async function data(
 	return new Response(object.body, { headers });
 }
 
-async function remove(env: Env, rows: Row[]): Promise<void> {
+async function remove(env: Env, rows: Row[]): Promise<number> {
+	let removed = 0;
 	for (let row of rows) {
-		if (row.status === "uploading")
-			await env.PODS.resumeMultipartUpload(objectKey(row), row.upload_id)
-				.abort()
-				.catch(() => {});
-		else await env.PODS.delete(objectKey(row));
-		await env.DB.prepare("DELETE FROM pods WHERE id = ?1").bind(row.id).run();
+		try {
+			if (row.status === "uploading")
+				await env.PODS.resumeMultipartUpload(objectKey(row), row.upload_id)
+					.abort()
+					.catch(() => {});
+			else await env.PODS.delete(objectKey(row));
+			await env.DB.prepare("DELETE FROM pods WHERE id = ?1").bind(row.id).run();
+			removed++;
+		} catch (err) {
+			console.error("could not remove pod", row.id, err);
+		}
 	}
+	return removed;
 }
 
 /** DELETE /api/pods/:id: the owner deletes a pod. */
@@ -362,10 +404,9 @@ export async function clean(request: Request, env: Env): Promise<Response> {
 /** The hourly sweep: deletes expired pods and stale uploads. */
 export async function sweep(env: Env, now = Date.now()): Promise<number> {
 	let { results } = await env.DB.prepare(
-		"SELECT * FROM pods WHERE expires < ?1 OR (status = 'uploading' AND created < ?2) LIMIT 500",
+		"SELECT * FROM pods WHERE expires < ?1 OR (status = 'uploading' AND created < ?2) LIMIT 200",
 	)
 		.bind(now, now - UPLOAD_TTL * 1000)
 		.all<Row>();
-	await remove(env, results);
-	return results.length;
+	return remove(env, results);
 }

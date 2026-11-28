@@ -26,8 +26,8 @@ beforeAll(async () => {
 		let url = new URL(request.url);
 		if (url.hostname === "challenges.cloudflare.com")
 			return Response.json({ success: true });
-		if (url.href === "https://api.github.com/user")
-			return Response.json({ id: 5, login: "dev" });
+		if (url.href === "https://api.github.com/applications/client-id/token")
+			return Response.json({ user: { id: 5, login: "dev" } });
 	});
 	options = {
 		api: w.base,

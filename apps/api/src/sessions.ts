@@ -55,9 +55,47 @@ async function githubUser(token: string): Promise<GitHubUser> {
 	return { id: user.id, login: user.login };
 }
 
+type Family = { id: string; started: number };
+
+const FAMILIES_PER_USER = 10;
+
+/** The GitHub user behind a token, only when GitHub issued that token to this OAuth app. */
+async function appUser(env: Env, token: string): Promise<GitHubUser> {
+	let res = await fetch(
+		`https://api.github.com/applications/${env.GITHUB_CLIENT_ID}/token`,
+		{
+			method: "POST",
+			headers: {
+				authorization: `Basic ${btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`)}`,
+				accept: "application/vnd.github+json",
+				"content-type": "application/json",
+				"user-agent": "cryosleep",
+			},
+			body: JSON.stringify({ access_token: token }),
+		},
+	);
+	if (!res.ok) http.fail(401, "This GitHub token was not issued to cryosleep");
+	let body: unknown = await res.json();
+	let user =
+		typeof body === "object" && body !== null && "user" in body
+			? body.user
+			: undefined;
+	if (
+		typeof user !== "object" ||
+		user === null ||
+		!("id" in user) ||
+		!("login" in user) ||
+		typeof user.id !== "number" ||
+		typeof user.login !== "string"
+	)
+		http.fail(502, "Unexpected GitHub answer");
+	return { id: user.id, login: user.login };
+}
+
 async function issue(
 	env: Env,
 	user: GitHubUser,
+	family?: Family,
 ): Promise<{ refresh: string; access: string; plan: string }> {
 	let now = Date.now();
 	let row = await env.DB.prepare(
@@ -69,11 +107,23 @@ async function issue(
 		.first<{ plan: string }>();
 	let plan = row?.plan ?? "free";
 	let { token, hash } = await auth.secret();
+	let fam = family ?? {
+		id: (await auth.secret()).hash.slice(0, 24),
+		started: now,
+	};
 	await env.DB.prepare(
-		"INSERT INTO refresh_tokens (hash, user_id, expires) VALUES (?1, ?2, ?3)",
+		"INSERT INTO refresh_tokens (hash, user_id, family, started, expires) VALUES (?1, ?2, ?3, ?4, ?5)",
 	)
-		.bind(hash, user.id, now + auth.REFRESH_TTL * 1000)
+		.bind(hash, user.id, fam.id, fam.started, now + auth.REFRESH_TTL * 1000)
 		.run();
+	if (!family)
+		await env.DB.prepare(
+			`DELETE FROM refresh_tokens WHERE user_id = ?1 AND family NOT IN (
+				SELECT family FROM refresh_tokens WHERE user_id = ?1 GROUP BY family ORDER BY MAX(started) DESC LIMIT ?2
+			)`,
+		)
+			.bind(user.id, FAMILIES_PER_USER)
+			.run();
 	let access = await auth.sign(
 		env,
 		"access",
@@ -157,19 +207,22 @@ export async function callback(request: Request, env: Env): Promise<Response> {
 	return new Response(null, { status: 302, headers });
 }
 
-/** POST /auth/token { github_token }: the CLI's sign-in, after GitHub's device flow. */
+/** POST /auth/token { github_token }: the CLI's sign-in, after GitHub's device flow. Only tokens GitHub issued to this app count. */
 export async function token(request: Request, env: Env): Promise<Response> {
 	let body = await http.body(request);
 	if (typeof body.github_token !== "string")
 		http.fail(400, "github_token is required");
 	let { refresh, access } = await issue(
 		env,
-		await githubUser(body.github_token),
+		await appUser(env, body.github_token),
 	);
 	return http.json({ access, refresh, expires: auth.ACCESS_TTL });
 }
 
-/** POST /auth/refresh: swaps a refresh token (the cookie, or `refresh` in the body) for a new pair. */
+/**
+ * POST /auth/refresh: swaps a refresh token (the cookie, or `refresh` in the body) for a new pair. A token is claimed
+ * once; a reuse after the grace window means it was stolen, so its whole family is revoked.
+ */
 export async function refresh(request: Request, env: Env): Promise<Response> {
 	let fromCookie = read(request, COOKIE);
 	let given =
@@ -179,16 +232,45 @@ export async function refresh(request: Request, env: Env): Promise<Response> {
 			: undefined);
 	if (given === undefined) return new Response(null, { status: 204 });
 	if (typeof given !== "string" || !given) http.fail(401, "Not signed in");
+	let now = Date.now();
 	let hash = await auth.sha256(given);
 	let row = await env.DB.prepare(
-		`DELETE FROM refresh_tokens WHERE hash = ?1
-		RETURNING user_id, expires, (SELECT login FROM users WHERE id = user_id) AS login`,
+		`UPDATE refresh_tokens SET used = ?2 WHERE hash = ?1 AND used IS NULL
+		RETURNING user_id, family, started, expires, (SELECT login FROM users WHERE id = user_id) AS login`,
 	)
-		.bind(hash)
-		.first<{ user_id: number; expires: number; login: string }>();
-	if (!row || row.expires < Date.now())
+		.bind(hash, now)
+		.first<{
+			user_id: number;
+			family: string;
+			started: number;
+			expires: number;
+			login: string;
+		}>();
+	if (!row) {
+		let old = await env.DB.prepare(
+			"SELECT family, used FROM refresh_tokens WHERE hash = ?1",
+		)
+			.bind(hash)
+			.first<{ family: string; used: number | null }>();
+		if (old?.used && now - old.used < auth.REUSE_GRACE)
+			http.fail(409, "This session was just refreshed in another tab");
+		if (old)
+			await env.DB.prepare("DELETE FROM refresh_tokens WHERE family = ?1")
+				.bind(old.family)
+				.run();
 		http.fail(401, "Session expired; sign in again");
-	let next = await issue(env, { id: row.user_id, login: row.login });
+	}
+	if (row.expires < now || now - row.started > auth.SESSION_TTL * 1000) {
+		await env.DB.prepare("DELETE FROM refresh_tokens WHERE family = ?1")
+			.bind(row.family)
+			.run();
+		http.fail(401, "Session expired; sign in again");
+	}
+	let next = await issue(
+		env,
+		{ id: row.user_id, login: row.login },
+		{ id: row.family, started: row.started },
+	);
 	let body = {
 		access: next.access,
 		expires: auth.ACCESS_TTL,

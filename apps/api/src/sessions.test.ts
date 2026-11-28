@@ -42,6 +42,16 @@ beforeAll(async () => {
 				ok ? { access_token: "gh-alice" } : { error: "bad_verification_code" },
 			);
 		}
+		if (url.href === "https://api.github.com/applications/client-id/token") {
+			let auth = request.headers.get("authorization");
+			let { access_token } = (await request.json()) as { access_token: string };
+			let ours =
+				auth === `Basic ${btoa("client-id:client-secret")}` &&
+				access_token === "gh-alice";
+			return ours
+				? Response.json({ user: { id: 1, login: "alice" } })
+				: new Response("not ours", { status: 404 });
+		}
 		if (url.href === "https://api.github.com/user") {
 			return request.headers.get("authorization") === "Bearer gh-alice"
 				? Response.json({ id: 1, login: "alice" })
@@ -180,13 +190,76 @@ describe("cli sign-in", () => {
 			body: JSON.stringify({ refresh: first.refresh }),
 			headers: { "content-type": "application/json" },
 		});
-		expect(reused.status).toBe(401);
+		expect(reused.status).toBe(409);
 		let bad = await w.fetch("/auth/token", {
 			method: "POST",
 			body: JSON.stringify({ github_token: "gh-nobody" }),
 			headers: { "content-type": "application/json" },
 		});
 		expect(bad.status).toBe(401);
+	});
+
+	test("revokes the whole family when an old token comes back after the grace window", async () => {
+		let pair = (await (
+			await w.fetch("/auth/token", {
+				method: "POST",
+				body: JSON.stringify({ github_token: "gh-alice" }),
+				headers: { "content-type": "application/json" },
+			})
+		).json()) as Record<string, string>;
+		let rotated = (await (
+			await w.fetch("/auth/refresh", {
+				method: "POST",
+				body: JSON.stringify({ refresh: pair.refresh }),
+				headers: { "content-type": "application/json" },
+			})
+		).json()) as Record<string, string>;
+		await w.db
+			.prepare(
+				"UPDATE refresh_tokens SET used = used - 60000 WHERE used IS NOT NULL",
+			)
+			.run();
+		let stolen = await w.fetch("/auth/refresh", {
+			method: "POST",
+			body: JSON.stringify({ refresh: pair.refresh }),
+			headers: { "content-type": "application/json" },
+		});
+		expect(stolen.status).toBe(401);
+		let victim = await w.fetch("/auth/refresh", {
+			method: "POST",
+			body: JSON.stringify({ refresh: rotated.refresh }),
+			headers: { "content-type": "application/json" },
+		});
+		expect(victim.status).toBe(401);
+	});
+
+	test("ends a sign-in after its absolute lifetime and keeps at most 10 per user", async () => {
+		let sign = async () =>
+			(await (
+				await w.fetch("/auth/token", {
+					method: "POST",
+					body: JSON.stringify({ github_token: "gh-alice" }),
+					headers: { "content-type": "application/json" },
+				})
+			).json()) as Record<string, string>;
+		let old = await sign();
+		await w.db
+			.prepare("UPDATE refresh_tokens SET started = started - ?1")
+			.bind(91 * 86_400_000)
+			.run();
+		let late = await w.fetch("/auth/refresh", {
+			method: "POST",
+			body: JSON.stringify({ refresh: old.refresh }),
+			headers: { "content-type": "application/json" },
+		});
+		expect(late.status).toBe(401);
+		for (let i = 0; i < 12; i++) await sign();
+		let row = await w.db
+			.prepare(
+				"SELECT COUNT(DISTINCT family) AS n FROM refresh_tokens WHERE user_id = 1",
+			)
+			.first<{ n: number }>();
+		expect(row!.n).toBeLessThanOrEqual(10);
 	});
 
 	test("answers 204 when there is no refresh token at all", async () => {
@@ -240,6 +313,19 @@ describe("cors", () => {
 			headers: { origin: "https://evil.example" },
 		});
 		expect(evil.headers.get("access-control-allow-origin")).toBeNull();
+	});
+
+	test("refuses localhost origins unless LOCAL_DEV is set", async () => {
+		let prod = await worker(() => undefined, { LOCAL_DEV: "0" });
+		try {
+			let res = await prod.fetch("/api/pods", {
+				method: "OPTIONS",
+				headers: { origin: "http://localhost:5173" },
+			});
+			expect(res.headers.get("access-control-allow-origin")).toBeNull();
+		} finally {
+			await prod.dispose();
+		}
 	});
 
 	test("rejects bearer tokens it did not sign", async () => {

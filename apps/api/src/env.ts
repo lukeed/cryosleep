@@ -14,4 +14,6 @@ export type Env = {
 	/** Cloudflare Realtime TURN key; rooms work without it, on direct connections and the relay. */
 	TURN_KEY_ID?: string;
 	TURN_KEY_TOKEN?: string;
+	/** "1" lets any localhost origin call the API, for local development only. */
+	LOCAL_DEV?: string;
 };

@@ -8,8 +8,14 @@ CREATE TABLE users (
 CREATE TABLE refresh_tokens (
 	hash TEXT PRIMARY KEY,
 	user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-	expires INTEGER NOT NULL
+	family TEXT NOT NULL,
+	started INTEGER NOT NULL,
+	expires INTEGER NOT NULL,
+	used INTEGER
 );
+
+CREATE INDEX refresh_family ON refresh_tokens (family);
+CREATE INDEX refresh_user ON refresh_tokens (user_id, started);
 
 CREATE TABLE pods (
 	id TEXT PRIMARY KEY,
@@ -28,6 +34,7 @@ CREATE TABLE pods (
 
 CREATE INDEX pods_owner ON pods (owner, created);
 CREATE INDEX pods_expires ON pods (expires);
+CREATE INDEX pods_stale ON pods (created) WHERE status = 'uploading';
 CREATE INDEX pods_pr ON pods (repo, pr);
 
 CREATE TABLE usage (

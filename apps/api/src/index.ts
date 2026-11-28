@@ -99,12 +99,28 @@ export default {
 		return http.cors(request, env, response, { credentials });
 	},
 	async scheduled(_: ScheduledController, env: Env): Promise<void> {
-		await pods.sweep(env);
-		await env.DB.prepare("DELETE FROM refresh_tokens WHERE expires < ?1")
-			.bind(Date.now())
-			.run();
-		await env.DB.prepare("DELETE FROM usage WHERE day < ?1")
-			.bind(new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10))
-			.run();
+		let week = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10);
+		let jobs: [string, () => Promise<unknown>][] = [
+			["pods", () => pods.sweep(env)],
+			[
+				"refresh tokens",
+				() =>
+					env.DB.prepare("DELETE FROM refresh_tokens WHERE expires < ?1")
+						.bind(Date.now())
+						.run(),
+			],
+			[
+				"usage",
+				() =>
+					env.DB.prepare("DELETE FROM usage WHERE day < ?1").bind(week).run(),
+			],
+		];
+		for (let [name, job] of jobs) {
+			try {
+				await job();
+			} catch (err) {
+				console.error(`sweep of ${name} failed`, err);
+			}
+		}
 	},
 } satisfies ExportedHandler<Env>;

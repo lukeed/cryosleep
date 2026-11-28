@@ -54,6 +54,13 @@ beforeAll(async () => {
 					form.get("secret") === "turnstile-secret",
 			});
 		}
+		if (url.href === "https://api.github.com/applications/client-id/token") {
+			let { access_token } = (await request.json()) as { access_token: string };
+			let user = USERS[access_token];
+			return user
+				? Response.json({ user })
+				: new Response("not ours", { status: 404 });
+		}
 		if (url.href === "https://api.github.com/user") {
 			let user =
 				USERS[
@@ -86,6 +93,7 @@ async function oidc(claims: Record<string, unknown>): Promise<string> {
 	return new SignJWT({
 		repository: "lukeed/demo",
 		repository_id: "42",
+		repository_owner_id: "1001",
 		ref: "refs/pull/7/merge",
 		...claims,
 	})
@@ -291,6 +299,35 @@ describe("signed-in pods", () => {
 			headers: { authorization: `Bearer ${a.upload}` },
 		});
 		expect(aborted.status).toBe(204);
+	});
+
+	test("store only the validated public fields, and are cached privately", async () => {
+		let alice = await signIn("gh-alice");
+		let made = (await (
+			await w.fetch("/api/pods", {
+				method: "POST",
+				body: JSON.stringify({
+					size: 10,
+					public: {
+						...PUBLIC,
+						title: "secret project",
+						junk: "x".repeat(5000),
+					},
+				}),
+				headers: {
+					authorization: `Bearer ${alice}`,
+					"content-type": "application/json",
+				},
+			})
+		).json()) as Created;
+		let row = await w.db
+			.prepare("SELECT public FROM pods WHERE id = ?1")
+			.bind(made.id)
+			.first<{ public: string }>();
+		expect(JSON.parse(row!.public)).toEqual(PUBLIC);
+		let id = await upload(bytes(10), { authorization: `Bearer ${alice}` });
+		let res = await w.fetch(`/api/pods/${id}/data`);
+		expect(res.headers.get("cache-control")).toStartWith("private,");
 	});
 
 	test("reject a malformed public description", async () => {

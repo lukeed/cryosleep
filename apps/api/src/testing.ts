@@ -64,6 +64,7 @@ export async function worker(
 				GITHUB_CLIENT_SECRET: "client-secret",
 				TOKEN_SECRET: "test-token-secret-0123456789abcdef",
 				TURNSTILE_SECRET: "turnstile-secret",
+				LOCAL_DEV: "1",
 				...env,
 			},
 			outboundService: async (request: Request) =>

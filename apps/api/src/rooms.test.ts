@@ -21,8 +21,8 @@ beforeAll(async () => {
 		let url = new URL(request.url);
 		if (url.hostname === "challenges.cloudflare.com")
 			return Response.json({ success: true });
-		if (url.href === "https://api.github.com/user")
-			return Response.json({ id: 9, login: "host" });
+		if (url.href === "https://api.github.com/applications/client-id/token")
+			return Response.json({ user: { id: 9, login: "host" } });
 	});
 	let res = await w.fetch("/auth/token", {
 		method: "POST",

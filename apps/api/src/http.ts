@@ -58,7 +58,8 @@ export function cors(
 	if (!origin) return response;
 	let allowed =
 		origin === env.WEB_ORIGIN ||
-		/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+		(env.LOCAL_DEV === "1" &&
+			/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin));
 	if (!allowed) return response;
 	let out = new Response(response.body, response);
 	out.headers.set("access-control-allow-origin", origin);

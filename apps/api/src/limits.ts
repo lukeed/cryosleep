@@ -40,6 +40,12 @@ export const LIMITS: Record<Plan, Limits> = {
 /** Every anonymous upload together, per day: a circuit breaker for abuse. */
 export const ANON_BUDGET = { count: 2000, bytes: 10 * GB };
 
+/** Every CI upload together, per day: anyone can make repositories, so a per-repository quota alone has no ceiling. */
+export const CI_BUDGET = { count: 20_000, bytes: 500 * GB };
+
+/** All repositories of one GitHub owner, per day. */
+export const OWNER_BUDGET = { count: 1000, bytes: 50 * GB };
+
 export type Quota = {
 	key: string;
 	count: number;
