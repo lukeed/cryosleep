@@ -60,14 +60,29 @@ async function open(url: string): Promise<Page> {
 }
 
 async function screen(page: Page, pattern: RegExp): Promise<void> {
-	await page.waitForFunction(
-		(re) =>
-			new RegExp(re).test(
-				document.querySelector(".xterm-rows")?.textContent ?? "",
-			),
-		pattern.source,
-		{ timeout: 60_000 },
-	);
+	try {
+		await page.waitForFunction(
+			(re) =>
+				new RegExp(re).test(
+					document.querySelector(".xterm-rows")?.textContent ?? "",
+				),
+			pattern.source,
+			{ timeout: 60_000 },
+		);
+	} catch (err) {
+		let text = await page
+			.locator(".xterm-rows")
+			.innerText()
+			.catch(() => "(no terminal)");
+		throw new Error(`waited for ${pattern} on screen:\n${text.slice(-1500)}`, {
+			cause: err,
+		});
+	}
+}
+
+async function type(page: Page, text: string): Promise<void> {
+	await page.locator(".xterm").first().click();
+	await page.keyboard.type(text);
 }
 
 describe("web", () => {
@@ -76,9 +91,7 @@ describe("web", () => {
 		await a.getByRole("button", { name: "Thaw", exact: true }).click();
 		await a.waitForSelector(".xterm-rows");
 		await screen(a, /⇒/);
-		await a.keyboard.type(
-			"echo frozen-$((6*7)) > ~/note; cd /tmp; echo st''ored\n",
-		);
+		await type(a, "echo frozen-$((6*7)) > ~/note; cd /tmp; echo st''ored\n");
 		await screen(a, /stored/);
 
 		await a.getByRole("button", { name: "Share" }).click();
@@ -95,7 +108,9 @@ describe("web", () => {
 		await b.getByRole("button", { name: "Thaw", exact: true }).click();
 		await b.waitForSelector(".xterm-rows", { timeout: 120_000 });
 		await screen(b, /⇒/);
-		await b.keyboard.type("cat ~/note; pwd\n");
+		await type(b, "echo fre''sh\n");
+		await screen(b, /fresh/);
+		await type(b, "cat ~/note; pwd\n");
 		await screen(b, /frozen-42[\s\S]*\/tmp/);
 		expect(errors).toEqual([]);
 	});
