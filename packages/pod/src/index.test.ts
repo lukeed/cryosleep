@@ -85,11 +85,13 @@ describe("seal and open", () => {
 
 	test("refuses a wrong key and a damaged file", async () => {
 		let { data, key } = await sealed(pod.create(snapshot));
-		expect(pod.open(data, await pod.key())).rejects.toThrow();
+		await expect(pod.open(data, await pod.key())).rejects.toThrow();
 		let broken = data.slice();
 		broken[broken.length - 100]! ^= 1;
-		expect(pod.open(broken, key)).rejects.toThrow();
-		expect(pod.open(data, "not a key")).rejects.toThrow("Invalid pod key");
+		await expect(pod.open(broken, key)).rejects.toThrow();
+		await expect(pod.open(data, "not a key")).rejects.toThrow(
+			"Invalid pod key",
+		);
 	});
 
 	test("never puts the manifest or memory in the clear", async () => {

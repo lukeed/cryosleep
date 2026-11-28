@@ -11,7 +11,10 @@
     "verbatimModuleSyntax": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@cryosleep/*": ["./packages/*/src/index.ts"]
+    }
   },
   "include": ["packages/*/src", "build.ts"]
 }

@@ -1,0 +1,115 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import * as pod from "@cryosleep/pod";
+import { createKernel } from "unkernel";
+
+import { worker } from "../../../apps/api/src/testing";
+import * as blackbox from "./index";
+
+import type { Worker } from "../../../apps/api/src/testing";
+
+let w: Worker;
+let options: blackbox.Options;
+const MINUTE = 60_000;
+
+beforeAll(async () => {
+	w = await worker(async (request) => {
+		let url = new URL(request.url);
+		if (url.hostname === "challenges.cloudflare.com")
+			return Response.json({ success: true });
+		if (url.href === "https://api.github.com/user")
+			return Response.json({ id: 5, login: "dev" });
+	});
+	options = {
+		api: w.base,
+		web: "https://cryosleep.dev",
+		turnstile: "ok",
+	};
+});
+
+afterAll(() => w.dispose());
+
+describe("blackbox", () => {
+	test(
+		"shares a running machine as a link that opens and resumes elsewhere",
+		async () => {
+			let vm = await createKernel({ memoryMiB: 256 });
+			await vm.exec("sh", ["-c", "echo 'bug: off by one' > /root/repro.txt"]);
+			let snapshot = await vm.snapshot({ stop: true, dropCaches: true });
+
+			let seen: number[] = [];
+			let shared = await blackbox.share(
+				pod.create(snapshot, { title: "repro" }),
+				{ ...options, progress: (sent) => seen.push(sent) },
+			);
+			expect(shared.url).toBe(
+				`https://cryosleep.dev/b/${shared.id}#${shared.key}`,
+			);
+			expect(seen.at(-1)).toBe(shared.size);
+			expect(blackbox.parse(shared.url)).toEqual({
+				id: shared.id,
+				key: shared.key,
+			});
+
+			let info = await blackbox.info(shared.id, options);
+			expect(info).toMatchObject({
+				id: shared.id,
+				size: shared.size,
+				public: { format: 1, memory: 256, cpus: 1 },
+			});
+			expect(JSON.stringify(info)).not.toContain("repro");
+
+			let opened = await blackbox.open(shared.url, options);
+			expect(opened.manifest.title).toBe("repro");
+			let again = await createKernel({ restore: opened.snapshot });
+			let r = await again.exec("cat", ["/root/repro.txt"]);
+			again.stop();
+			expect(r.stdout.trim()).toBe("bug: off by one");
+		},
+		MINUTE,
+	);
+
+	test(
+		"refuses links with a wrong key or another shape",
+		async () => {
+			let vm = await createKernel({ memoryMiB: 256 });
+			await vm.exec("true");
+			let snapshot = await vm.snapshot({ stop: true });
+			let shared = await blackbox.share(pod.create(snapshot), options);
+			let wrong = `https://cryosleep.dev/b/${shared.id}#${await pod.key()}`;
+			await expect(blackbox.open(wrong, options)).rejects.toThrow();
+			await expect(
+				blackbox.parse("https://cryosleep.dev/b/short#AGE-SECRET-KEY-1X"),
+			).toBeUndefined();
+			expect(blackbox.parse("not a url")).toBeUndefined();
+			await expect(
+				blackbox.open("https://example.com/x", options),
+			).rejects.toThrow("Not a cryosleep link");
+		},
+		MINUTE,
+	);
+
+	test(
+		"lets only the owner delete",
+		async () => {
+			let res = await w.fetch("/auth/token", {
+				method: "POST",
+				body: JSON.stringify({ github_token: "x" }),
+				headers: { "content-type": "application/json" },
+			});
+			let { access } = (await res.json()) as { access: string };
+			let vm = await createKernel({ memoryMiB: 256 });
+			await vm.exec("true");
+			let snapshot = await vm.snapshot({ stop: true });
+			let mine = await blackbox.share(pod.create(snapshot), {
+				...options,
+				turnstile: undefined,
+				token: async () => access,
+			});
+			await expect(blackbox.remove(mine.id, options)).rejects.toThrow("(401)");
+			await blackbox.remove(mine.id, { ...options, token: access });
+			await expect(blackbox.info(mine.id, options)).rejects.toThrow("(404)");
+		},
+		MINUTE,
+	);
+});

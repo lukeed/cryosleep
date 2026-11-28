@@ -1,0 +1,236 @@
+import * as pod from "@cryosleep/pod";
+
+import type { Pod, Public } from "@cryosleep/pod";
+
+const API = "https://api.cryosleep.dev";
+const WEB = "https://cryosleep.dev";
+const ATTEMPTS = 3;
+
+export type Options = {
+	/** @default "https://api.cryosleep.dev" */
+	api?: string;
+	/** @default "https://cryosleep.dev" */
+	web?: string;
+	/** A bearer token (user access or GitHub OIDC), or a function that returns a fresh one. */
+	token?: string | (() => Promise<string>);
+	/** A Turnstile response, for anonymous uploads. */
+	turnstile?: string;
+	/** Parts uploaded at once. @default 3 */
+	concurrency?: number;
+	/** Called with bytes sent so far and the total. */
+	progress?: (sent: number, total: number) => void;
+	fetch?: typeof fetch;
+};
+
+export type Shared = {
+	id: string;
+	key: string;
+	/** The link to open it: the key rides in the fragment, which never reaches a server. */
+	url: string;
+	expires: string;
+	size: number;
+};
+
+export type Info = {
+	id: string;
+	size: number;
+	created: string;
+	expires: string;
+	public: Public;
+};
+
+type Created = {
+	id: string;
+	partSize: number;
+	parts: number;
+	upload: string;
+	expires: string;
+};
+
+async function headers(
+	options: Options,
+	extra: Record<string, string> = {},
+): Promise<Record<string, string>> {
+	let out: Record<string, string> = { ...extra };
+	let token =
+		typeof options.token === "function" ? await options.token() : options.token;
+	if (token) out.authorization = `Bearer ${token}`;
+	if (options.turnstile) out["cf-turnstile-response"] = options.turnstile;
+	return out;
+}
+
+async function check(res: Response): Promise<Response> {
+	if (res.ok) return res;
+	let body: unknown = await res.json().catch(() => undefined);
+	let message =
+		typeof body === "object" &&
+		body !== null &&
+		"error" in body &&
+		typeof body.error === "string"
+			? body.error
+			: res.statusText;
+	throw Object.assign(new Error(`${message} (${res.status})`), {
+		status: res.status,
+	});
+}
+
+async function retry<T>(fn: () => Promise<T>): Promise<T> {
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await fn();
+		} catch (err) {
+			let status =
+				typeof err === "object" && err !== null && "status" in err
+					? Number(err.status)
+					: 0;
+			if (attempt >= ATTEMPTS || (status >= 400 && status < 500)) throw err;
+			await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
+		}
+	}
+}
+
+/**
+ * Uploads an already sealed pod and returns its link.
+ * @example let link = await blackbox.upload(blob, sealed.key, sealed.public, { token });
+ */
+export async function upload(
+	data: Blob,
+	key: string,
+	info: Public,
+	options: Options = {},
+): Promise<Shared> {
+	let { api = API, web = WEB, concurrency = 3, progress } = options;
+	let go = options.fetch ?? fetch;
+	let created: Created = await (
+		await check(
+			await go(`${api}/api/pods`, {
+				method: "POST",
+				body: JSON.stringify({ size: data.size, public: info }),
+				headers: await headers(options, { "content-type": "application/json" }),
+			}),
+		)
+	).json();
+	let auth = { authorization: `Bearer ${created.upload}` };
+	let etags: { n: number; etag: string }[] = [];
+	let sent = 0;
+	let queue = Array.from({ length: created.parts }, (_, i) => i + 1);
+	let worker = async () => {
+		for (let n = queue.shift(); n !== undefined; n = queue.shift()) {
+			let part = data.slice((n - 1) * created.partSize, n * created.partSize);
+			let res = await retry(async () =>
+				check(
+					await go(`${api}/api/pods/${created.id}/parts/${n}`, {
+						method: "PUT",
+						body: part,
+						headers: { ...auth, "content-length": String(part.size) },
+					}),
+				),
+			);
+			let done: { n: number; etag: string } = await res.json();
+			etags.push(done);
+			sent += part.size;
+			progress?.(sent, data.size);
+		}
+	};
+	try {
+		await Promise.all(
+			Array.from({ length: Math.min(concurrency, created.parts) }, worker),
+		);
+	} catch (err) {
+		await go(`${api}/api/pods/${created.id}/upload`, {
+			method: "DELETE",
+			headers: auth,
+		}).catch(() => {});
+		throw err;
+	}
+	etags.sort((a, b) => a.n - b.n);
+	await check(
+		await go(`${api}/api/pods/${created.id}/complete`, {
+			method: "POST",
+			body: JSON.stringify({ parts: etags }),
+			headers: { ...auth, "content-type": "application/json" },
+		}),
+	);
+	return {
+		id: created.id,
+		key,
+		url: `${web}/b/${created.id}#${key}`,
+		expires: created.expires,
+		size: data.size,
+	};
+}
+
+/**
+ * Seals and uploads a pod in one step.
+ * @example let { url } = await blackbox.share(p, { token });
+ */
+export async function share(p: Pod, options: Options = {}): Promise<Shared> {
+	let sealed = await pod.seal(p);
+	let data = await new Response(sealed.stream).blob();
+	return upload(data, sealed.key, sealed.public, options);
+}
+
+/**
+ * The id and key in a blackbox link, or `undefined` when it is not one.
+ * @example blackbox.parse("https://cryosleep.dev/b/abc...#AGE-SECRET-KEY-1...")
+ */
+export function parse(link: string): { id: string; key: string } | undefined {
+	try {
+		var url = new URL(link);
+	} catch {
+		return;
+	}
+	let id = /^\/b\/([A-Za-z0-9_-]{22})$/.exec(url.pathname)?.[1];
+	let key = decodeURIComponent(url.hash.slice(1));
+	if (!id || !pod.isKey(key)) return;
+	return { id, key };
+}
+
+/**
+ * What the server knows about a pod: size, dates, and its public description.
+ * @example let info = await blackbox.info(id);
+ */
+export async function info(id: string, options: Options = {}): Promise<Info> {
+	let go = options.fetch ?? fetch;
+	return (await check(await go(`${options.api ?? API}/api/pods/${id}`))).json();
+}
+
+/**
+ * Downloads and opens a pod from its link.
+ * @example let p = await blackbox.open(location.href); let vm = await createKernel({ restore: p.snapshot });
+ */
+export async function open(link: string, options: Options = {}): Promise<Pod> {
+	let parsed = parse(link);
+	if (!parsed) throw new Error("Not a cryosleep link");
+	let go = options.fetch ?? fetch;
+	let res = await check(
+		await go(`${options.api ?? API}/api/pods/${parsed.id}/data`),
+	);
+	if (!res.body) throw new Error("The pod has no data");
+	let total = Number(res.headers.get("content-length")) || 0;
+	let seen = 0;
+	let counted = res.body.pipeThrough(
+		new TransformStream<Uint8Array, Uint8Array>({
+			transform(chunk, controller) {
+				seen += chunk.length;
+				options.progress?.(seen, total);
+				controller.enqueue(chunk);
+			},
+		}),
+	);
+	return pod.open(counted, parsed.key);
+}
+
+/**
+ * Deletes a pod you own.
+ * @example await blackbox.remove(id, { token });
+ */
+export async function remove(id: string, options: Options = {}): Promise<void> {
+	let go = options.fetch ?? fetch;
+	await check(
+		await go(`${options.api ?? API}/api/pods/${id}`, {
+			method: "DELETE",
+			headers: await headers(options),
+		}),
+	);
+}

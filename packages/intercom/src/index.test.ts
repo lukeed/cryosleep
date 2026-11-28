@@ -119,14 +119,14 @@ describe("intercom", () => {
 			frame.encode(frame.Kind.Open, 0, new TextEncoder().encode("{not json")),
 		);
 		let c = await intercom.client(b, { name: "x" });
-		expect(c.open({ cols: 80, rows: 24, session: "nope" })).rejects.toThrow(
-			"no session nope",
-		);
-		expect(c.open({ cols: 0, rows: 24 })).rejects.toThrow(
+		await expect(
+			c.open({ cols: 80, rows: 24, session: "nope" }),
+		).rejects.toThrow("no session nope");
+		await expect(c.open({ cols: 0, rows: 24 })).rejects.toThrow(
 			"whole-number cols and rows",
 		);
 		await c.open({ cols: 80, rows: 24 });
-		expect(c.open({ cols: 80, rows: 24 })).rejects.toThrow(
+		await expect(c.open({ cols: 80, rows: 24 })).rejects.toThrow(
 			"at most 1 sessions",
 		);
 	});
