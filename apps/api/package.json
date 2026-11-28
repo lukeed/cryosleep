@@ -1,0 +1,18 @@
+{
+  "private": true,
+  "name": "@cryosleep/api",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types --no-include-runtime"
+  },
+  "dependencies": {
+    "jose": "6.2.18"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261128.1",
+    "miniflare": "5.20261127.0-beta",
+    "wrangler": "4.169.0"
+  }
+}

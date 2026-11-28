@@ -1,0 +1,110 @@
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+const DAY = 86_400_000;
+
+export type Plan = "anon" | "free" | "ci";
+
+export type Limits = {
+	podBytes: number;
+	podsPerDay: number;
+	bytesPerDay: number;
+	/** How long a pod lives, in ms. */
+	ttl: number;
+	roomsPerDay: number;
+};
+
+export const LIMITS: Record<Plan, Limits> = {
+	anon: {
+		podBytes: 25 * MB,
+		podsPerDay: 5,
+		bytesPerDay: 125 * MB,
+		ttl: DAY,
+		roomsPerDay: 5,
+	},
+	free: {
+		podBytes: 256 * MB,
+		podsPerDay: 50,
+		bytesPerDay: 2 * GB,
+		ttl: 30 * DAY,
+		roomsPerDay: 50,
+	},
+	ci: {
+		podBytes: 256 * MB,
+		podsPerDay: 200,
+		bytesPerDay: 10 * GB,
+		ttl: 30 * DAY,
+		roomsPerDay: 0,
+	},
+};
+
+/** Every anonymous upload together, per day: a circuit breaker for abuse. */
+export const ANON_BUDGET = { count: 2000, bytes: 10 * GB };
+
+export type Quota = {
+	key: string;
+	count: number;
+	bytes: number;
+};
+
+/**
+ * The UTC day a quota counts in.
+ * @example limits.today() // "2026-11-28"
+ */
+export function today(now = Date.now()): string {
+	return new Date(now).toISOString().slice(0, 10);
+}
+
+async function charge(
+	db: D1Database,
+	day: string,
+	quota: Quota,
+	bytes: number,
+): Promise<boolean> {
+	if (quota.count < 1 || bytes > quota.bytes) return false;
+	let row = await db
+		.prepare(
+			`INSERT INTO usage (key, day, count, bytes) VALUES (?1, ?2, 1, ?3)
+			ON CONFLICT (key, day) DO UPDATE SET count = count + 1, bytes = bytes + excluded.bytes
+			WHERE count + 1 <= ?4 AND bytes + excluded.bytes <= ?5
+			RETURNING count`,
+		)
+		.bind(quota.key, day, bytes, quota.count, quota.bytes)
+		.first();
+	return row !== null;
+}
+
+async function refund(
+	db: D1Database,
+	day: string,
+	key: string,
+	bytes: number,
+): Promise<void> {
+	await db
+		.prepare(
+			"UPDATE usage SET count = count - 1, bytes = bytes - ?3 WHERE key = ?1 AND day = ?2",
+		)
+		.bind(key, day, bytes)
+		.run();
+}
+
+/**
+ * Counts one use of `bytes` against every quota, or none when any is full. Returns the key that was full.
+ * @example let full = await limits.take(env.DB, [{ key: "ip:1.2.3.4", count: 5, bytes: 125e6 }], size);
+ */
+export async function take(
+	db: D1Database,
+	quotas: Quota[],
+	bytes: number,
+	now = Date.now(),
+): Promise<string | undefined> {
+	let day = today(now);
+	let done: Quota[] = [];
+	for (let quota of quotas) {
+		if (await charge(db, day, quota, bytes)) {
+			done.push(quota);
+			continue;
+		}
+		for (let q of done) await refund(db, day, q.key, bytes);
+		return quota.key;
+	}
+}

@@ -1,0 +1,244 @@
+import { DurableObject } from "cloudflare:workers";
+
+import * as auth from "./auth";
+
+import type { Env } from "./env";
+
+const MAX_PEERS = 16;
+const RELAY_BYTES_PER_DAY = 2 * 1024 ** 3;
+const IDLE = 24 * 3600 * 1000;
+const PEER = /^[a-z0-9]{8}$/;
+
+type Peer = {
+	id: string;
+	name: string;
+	host: boolean;
+	joined: boolean;
+};
+
+type Message = Record<string, unknown> & { t: string };
+
+function parse(text: string): Message | undefined {
+	try {
+		var value: unknown = JSON.parse(text);
+	} catch {
+		return;
+	}
+	if (
+		typeof value !== "object" ||
+		value === null ||
+		!("t" in value) ||
+		typeof value.t !== "string"
+	)
+		return;
+	return value as Message;
+}
+
+function peerId(): string {
+	let bytes = crypto.getRandomValues(new Uint8Array(8));
+	return [...bytes]
+		.map((b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36])
+		.join("");
+}
+
+/**
+ * One bridge room: WebRTC signaling, host election and hand-off, and a relay for peers that cannot connect directly.
+ * The room id is sha256(secret); joining proves the secret, which only the link holds.
+ */
+export class Room extends DurableObject<Env> {
+	#ice: { servers: unknown; until: number } | undefined;
+
+	constructor(ctx: DurableObjectState, env: Env) {
+		super(ctx, env);
+		ctx.blockConcurrencyWhile(async () => {
+			ctx.storage.sql.exec(
+				"CREATE TABLE IF NOT EXISTS relay (day TEXT PRIMARY KEY, bytes INTEGER NOT NULL)",
+			);
+		});
+	}
+
+	/** Opens the room for joins. Called once by POST /api/rooms. */
+	async open(id: string): Promise<void> {
+		let existing = await this.ctx.storage.get<string>("id");
+		if (existing && existing !== id) throw new Error("room id mismatch");
+		await this.ctx.storage.put("id", id);
+		await this.ctx.storage.setAlarm(Date.now() + IDLE);
+	}
+
+	override async fetch(request: Request): Promise<Response> {
+		if (request.headers.get("upgrade") !== "websocket")
+			return new Response("Expected a WebSocket", { status: 426 });
+		if (!(await this.ctx.storage.get("id")))
+			return new Response("No such room", { status: 404 });
+		let [client, server] = Object.values(new WebSocketPair());
+		this.ctx.acceptWebSocket(server!);
+		server!.serializeAttachment({
+			id: peerId(),
+			name: "",
+			host: false,
+			joined: false,
+		} satisfies Peer);
+		return new Response(null, { status: 101, webSocket: client });
+	}
+
+	#peers(): [WebSocket, Peer][] {
+		return this.ctx
+			.getWebSockets()
+			.map((ws) => [ws, ws.deserializeAttachment() as Peer]);
+	}
+
+	#joined(): [WebSocket, Peer][] {
+		return this.#peers().filter(([, p]) => p.joined);
+	}
+
+	#send(ws: WebSocket, message: unknown): void {
+		try {
+			ws.send(JSON.stringify(message));
+		} catch {}
+	}
+
+	#broadcast(message: unknown, except?: WebSocket): void {
+		for (let [ws] of this.#joined()) if (ws !== except) this.#send(ws, message);
+	}
+
+	#host(): string | null {
+		return this.#joined().find(([, p]) => p.host)?.[1].id ?? null;
+	}
+
+	#set(ws: WebSocket, peer: Peer): void {
+		ws.serializeAttachment(peer);
+	}
+
+	async #turn(): Promise<unknown> {
+		if (!this.env.TURN_KEY_ID || !this.env.TURN_KEY_TOKEN) return [];
+		if (this.#ice && this.#ice.until > Date.now()) return this.#ice.servers;
+		let res = await fetch(
+			`https://rtc.live.cloudflare.com/v1/turn/keys/${this.env.TURN_KEY_ID}/credentials/generate-ice-servers`,
+			{
+				method: "POST",
+				headers: {
+					authorization: `Bearer ${this.env.TURN_KEY_TOKEN}`,
+					"content-type": "application/json",
+				},
+				body: JSON.stringify({ ttl: 86400 }),
+			},
+		);
+		let data: unknown = await res.json().catch(() => undefined);
+		let servers =
+			typeof data === "object" && data !== null && "iceServers" in data
+				? data.iceServers
+				: [];
+		this.#ice = { servers, until: Date.now() + 3600_000 };
+		return servers;
+	}
+
+	#charge(bytes: number): boolean {
+		let day = new Date().toISOString().slice(0, 10);
+		let row = this.ctx.storage.sql
+			.exec<{ bytes: number }>(
+				`INSERT INTO relay (day, bytes) VALUES (?1, ?2)
+				ON CONFLICT (day) DO UPDATE SET bytes = bytes + excluded.bytes WHERE bytes + excluded.bytes <= ?3
+				RETURNING bytes`,
+				day,
+				bytes,
+				RELAY_BYTES_PER_DAY,
+			)
+			.toArray();
+		return row.length > 0;
+	}
+
+	async #join(ws: WebSocket, peer: Peer, message: Message): Promise<void> {
+		let id = await this.ctx.storage.get<string>("id");
+		let secret = typeof message.secret === "string" ? message.secret : "";
+		if (!id || (await auth.sha256(secret)) !== id)
+			return ws.close(4003, "wrong room secret");
+		if (this.#joined().length >= MAX_PEERS)
+			return ws.close(4029, "room is full");
+		let name =
+			typeof message.name === "string" ? message.name.slice(0, 40) : "guest";
+		let joined: Peer = { ...peer, name, joined: true };
+		this.#set(ws, joined);
+		let peers = this.#joined()
+			.filter(([other]) => other !== ws)
+			.map(([, p]) => ({ id: p.id, name: p.name, host: p.host }));
+		this.#send(ws, {
+			t: "welcome",
+			you: joined.id,
+			peers,
+			host: this.#host(),
+			ice: await this.#turn(),
+		});
+		this.#broadcast(
+			{ t: "peer", peer: { id: joined.id, name, host: false } },
+			ws,
+		);
+		await this.ctx.storage.setAlarm(Date.now() + IDLE);
+	}
+
+	override async webSocketMessage(
+		ws: WebSocket,
+		message: ArrayBuffer | string,
+	): Promise<void> {
+		let peer = ws.deserializeAttachment() as Peer;
+		if (typeof message !== "string") {
+			if (!peer.joined || message.byteLength < 8) return;
+			let to = new TextDecoder().decode(message.slice(0, 8));
+			let target = this.#joined().find(([, p]) => p.id === to)?.[0];
+			if (!target || !this.#charge(message.byteLength)) return;
+			let out = new Uint8Array(message.byteLength);
+			out.set(new TextEncoder().encode(peer.id));
+			out.set(new Uint8Array(message, 8), 8);
+			target.send(out);
+			return;
+		}
+		let msg = parse(message);
+		if (!msg) return;
+		if (!peer.joined) {
+			if (msg.t === "join") return this.#join(ws, peer, msg);
+			return ws.close(4001, "join first");
+		}
+		if (msg.t === "signal" && typeof msg.to === "string" && PEER.test(msg.to)) {
+			let target = this.#joined().find(([, p]) => p.id === msg.to)?.[0];
+			if (target)
+				this.#send(target, { t: "signal", from: peer.id, data: msg.data });
+		} else if (msg.t === "claim") {
+			if (this.#host() !== null)
+				return this.#send(ws, { t: "host", id: this.#host() });
+			this.#set(ws, { ...peer, host: true });
+			this.#broadcast({ t: "host", id: peer.id });
+		} else if (msg.t === "handoff" && peer.host && typeof msg.to === "string") {
+			let target = this.#joined().find(([, p]) => p.id === msg.to);
+			if (!target) return;
+			this.#set(ws, { ...peer, host: false });
+			this.#set(target[0], { ...target[1], host: true });
+			this.#broadcast({ t: "host", id: target[1].id });
+		}
+	}
+
+	override async webSocketClose(
+		ws: WebSocket,
+		code: number,
+		reason: string,
+	): Promise<void> {
+		let peer = ws.deserializeAttachment() as Peer;
+		try {
+			ws.close(
+				code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)
+					? code
+					: 1000,
+				reason,
+			);
+		} catch {}
+		if (!peer.joined) return;
+		this.#broadcast({ t: "left", id: peer.id }, ws);
+		if (peer.host) this.#broadcast({ t: "host", id: null }, ws);
+	}
+
+	override async alarm(): Promise<void> {
+		if (this.ctx.getWebSockets().length > 0) {
+			await this.ctx.storage.setAlarm(Date.now() + IDLE);
+			return;
+		}
+		await this.ctx.storage.deleteAll();
+	}
+}

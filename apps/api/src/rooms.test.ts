@@ -1,0 +1,186 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { worker } from "./testing";
+
+import type { Worker } from "./testing";
+
+let w: Worker;
+let access = "";
+
+beforeAll(async () => {
+	w = await worker(async (request) => {
+		let url = new URL(request.url);
+		if (url.hostname === "challenges.cloudflare.com")
+			return Response.json({ success: true });
+		if (url.href === "https://api.github.com/user")
+			return Response.json({ id: 9, login: "host" });
+	});
+	let res = await w.fetch("/auth/token", {
+		method: "POST",
+		body: JSON.stringify({ github_token: "gh" }),
+		headers: { "content-type": "application/json" },
+	});
+	access = ((await res.json()) as { access: string }).access;
+});
+
+afterAll(() => w.dispose());
+
+async function sha(text: string): Promise<string> {
+	let d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+	return [...new Uint8Array(d)]
+		.map((b) => b.toString(16).padStart(2, "0"))
+		.join("");
+}
+
+async function open(
+	secret: string,
+	headers: Record<string, string> = { authorization: `Bearer ${access}` },
+): Promise<{ status: number; id: string }> {
+	let id = await sha(secret);
+	let res = await w.fetch("/api/rooms", {
+		method: "POST",
+		body: JSON.stringify({ id }),
+		headers: { "content-type": "application/json", ...headers },
+	});
+	return { status: res.status, id };
+}
+
+type Socket = {
+	send(data: string | Uint8Array<ArrayBuffer>): void;
+	next(t?: string): Promise<Record<string, unknown>>;
+	binary(): Promise<Uint8Array>;
+	closed: Promise<number>;
+	close(): void;
+};
+
+async function connect(id: string): Promise<Socket> {
+	let res = await w.fetch(`/api/rooms/${id}/ws`, {
+		headers: { upgrade: "websocket" },
+	});
+	let ws = res.webSocket;
+	if (!ws) throw new Error(`no websocket: ${res.status}`);
+	ws.accept();
+	let inbox: Record<string, unknown>[] = [];
+	let bins: Uint8Array[] = [];
+	let { promise: closed, resolve } = Promise.withResolvers<number>();
+	ws.addEventListener("message", (e: { data: unknown }) => {
+		if (typeof e.data === "string") inbox.push(JSON.parse(e.data));
+		else bins.push(new Uint8Array(e.data as ArrayBuffer));
+	});
+	ws.addEventListener("close", (e: { code: number }) => resolve(e.code));
+	let wait = async <T>(pick: () => T | undefined): Promise<T> => {
+		for (let i = 0; i < 200; i++) {
+			let got = pick();
+			if (got !== undefined) return got;
+			await new Promise((r) => setTimeout(r, 10));
+		}
+		throw new Error(`timed out; inbox ${JSON.stringify(inbox)}`);
+	};
+	return {
+		send: (data) => ws.send(data),
+		next: (t) =>
+			wait(() => {
+				let i = inbox.findIndex((m) => !t || m.t === t);
+				return i === -1 ? undefined : inbox.splice(i, 1)[0];
+			}),
+		binary: () => wait(() => bins.shift()),
+		closed,
+		close: () => ws.close(1000, "bye"),
+	};
+}
+
+describe("rooms", () => {
+	test("refuse a socket for a room that was never opened", async () => {
+		let res = await w.fetch(`/api/rooms/${await sha("never")}/ws`, {
+			headers: { upgrade: "websocket" },
+		});
+		expect(res.status).toBe(404);
+	});
+
+	test("close sockets that skip the join or know the wrong secret", async () => {
+		let { id } = await open("right secret");
+		let early = await connect(id);
+		early.send(JSON.stringify({ t: "claim" }));
+		expect(await early.closed).toBe(4001);
+		let wrong = await connect(id);
+		wrong.send(
+			JSON.stringify({ t: "join", secret: "wrong secret", name: "x" }),
+		);
+		expect(await wrong.closed).toBe(4003);
+	});
+
+	test("signal between peers, elect and hand off the host, and relay bytes", async () => {
+		let secret = "shared secret 123";
+		let { status, id } = await open(secret);
+		expect(status).toBe(201);
+
+		let alice = await connect(id);
+		alice.send(JSON.stringify({ t: "join", secret, name: "alice" }));
+		let a = await alice.next("welcome");
+		expect(a).toMatchObject({ peers: [], host: null, ice: [] });
+
+		let bob = await connect(id);
+		bob.send(JSON.stringify({ t: "join", secret, name: "bob" }));
+		let b = await bob.next("welcome");
+		expect(b.peers).toEqual([{ id: a.you, name: "alice", host: false }]);
+		expect(await alice.next("peer")).toEqual({
+			t: "peer",
+			peer: { id: b.you, name: "bob", host: false },
+		});
+
+		alice.send(JSON.stringify({ t: "claim" }));
+		expect(await alice.next("host")).toEqual({ t: "host", id: a.you });
+		expect(await bob.next("host")).toEqual({ t: "host", id: a.you });
+		bob.send(JSON.stringify({ t: "claim" }));
+		expect(await bob.next("host")).toEqual({ t: "host", id: a.you });
+
+		bob.send(
+			JSON.stringify({ t: "signal", to: a.you, data: { sdp: "offer" } }),
+		);
+		expect(await alice.next("signal")).toEqual({
+			t: "signal",
+			from: b.you,
+			data: { sdp: "offer" },
+		});
+
+		let payload = new Uint8Array([
+			...new TextEncoder().encode(String(a.you)),
+			1,
+			2,
+			3,
+		]);
+		bob.send(payload);
+		let got = await alice.binary();
+		expect(new TextDecoder().decode(got.subarray(0, 8))).toBe(String(b.you));
+		expect([...got.subarray(8)]).toEqual([1, 2, 3]);
+
+		alice.send(JSON.stringify({ t: "handoff", to: b.you }));
+		expect(await bob.next("host")).toEqual({ t: "host", id: b.you });
+		expect(await alice.next("host")).toEqual({ t: "host", id: b.you });
+
+		bob.close();
+		expect(await alice.next("left")).toEqual({ t: "left", id: b.you });
+		expect(await alice.next("host")).toEqual({ t: "host", id: null });
+	});
+
+	test("limit anonymous rooms and refuse ci", async () => {
+		for (let i = 0; i < 5; i++)
+			expect(
+				(
+					await open(`anon ${i}`, {
+						"cf-turnstile-response": "ok",
+						"cf-connecting-ip": "192.0.2.5",
+					})
+				).status,
+			).toBe(201);
+		expect(
+			(
+				await open("anon 6", {
+					"cf-turnstile-response": "ok",
+					"cf-connecting-ip": "192.0.2.5",
+				})
+			).status,
+		).toBe(429);
+		expect((await open("anon 7", {})).status).toBe(401);
+	});
+});

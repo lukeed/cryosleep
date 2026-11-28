@@ -1,0 +1,27 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "cryosleep-api",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-20",
+	"routes": [{ "pattern": "api.cryosleep.dev", "custom_domain": true }],
+	"observability": { "enabled": true },
+	"vars": {
+		"WEB_ORIGIN": "https://cryosleep.dev",
+		"API_ORIGIN": "https://api.cryosleep.dev",
+		"GITHUB_CLIENT_ID": "",
+	},
+	"r2_buckets": [{ "binding": "PODS", "bucket_name": "cryosleep-pods" }],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "cryosleep",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations",
+		},
+	],
+	"durable_objects": {
+		"bindings": [{ "name": "ROOMS", "class_name": "Room" }],
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+	"triggers": { "crons": ["17 * * * *"] },
+}
