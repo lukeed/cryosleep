@@ -87,7 +87,7 @@ export namespace Packet {
 
 const HEADER = 5;
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
 
 function frame(
 	kind: Kind,

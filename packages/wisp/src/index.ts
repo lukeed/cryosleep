@@ -112,6 +112,8 @@ async function answer(
 		challenge.algorithms & ext.ED25519
 	) {
 		let raw = await crypto.subtle.exportKey("raw", auth.key.publicKey);
+		if (!(raw instanceof ArrayBuffer))
+			throw new TypeError("The public key does not export as raw bytes");
 		let signature = await crypto.subtle.sign(
 			"Ed25519",
 			auth.key.privateKey,
@@ -135,7 +137,8 @@ function attempt(
 	options: Options,
 ): Promise<Client> {
 	let Socket = options.WebSocket ?? WebSocket;
-	let ws = version === 2 ? new Socket(url, PROTOCOL) : new Socket(url);
+	let href = String(url);
+	let ws = version === 2 ? new Socket(href, PROTOCOL) : new Socket(href);
 	ws.binaryType = "arraybuffer";
 	let { promise, resolve, reject } = Promise.withResolvers<Client>();
 	let { promise: closed, resolve: finish } = Promise.withResolvers<void>();

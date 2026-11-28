@@ -6,7 +6,7 @@ import type { Packet } from "./packet";
 export const ED25519 = 0b0000_0001;
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder("utf-8", { fatal: true });
+const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: false });
 
 export type Credentials = { user: string; password: string };
 
