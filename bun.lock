@@ -98,6 +98,22 @@
         "unkernel": "0.2.0-261127-3b71fa5",
       },
     },
+    "packages/preflight": {
+      "name": "@cryosleep/preflight",
+      "version": "0.0.0",
+      "bin": {
+        "cryosleep-preflight": "dist/bin.js",
+      },
+      "dependencies": {
+        "@cryosleep/blackbox": "workspace:*",
+        "@cryosleep/shuttle": "workspace:*",
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+      "devDependencies": {
+        "@cryosleep/intercom": "workspace:*",
+        "jose": "6.2.18",
+      },
+    },
     "packages/shuttle": {
       "name": "@cryosleep/shuttle",
       "version": "0.0.0",
@@ -180,6 +196,8 @@
     "@cryosleep/intercom": ["@cryosleep/intercom@workspace:packages/intercom"],
 
     "@cryosleep/pod": ["@cryosleep/pod@workspace:packages/pod"],
+
+    "@cryosleep/preflight": ["@cryosleep/preflight@workspace:packages/preflight"],
 
     "@cryosleep/shuttle": ["@cryosleep/shuttle@workspace:packages/shuttle"],
 

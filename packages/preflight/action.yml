@@ -1,0 +1,45 @@
+name: cryosleep preflight
+description: Give every pull request a running machine with the branch already built
+branding:
+  icon: box
+  color: blue
+inputs:
+  run:
+    description: Command that prepares the machine, in the project folder (eg "npm ci && npm run build")
+    default: ""
+  start:
+    description: Command left running in its own terminal, eg a dev server
+    default: ""
+  distro:
+    description: alpine or debian
+    default: debian
+  memory:
+    description: Guest memory in MiB
+    default: "1024"
+  api:
+    description: The cryosleep API
+    default: https://api.cryosleep.dev
+  web:
+    description: Where links open
+    default: https://cryosleep.dev
+  github-token:
+    description: Token for the pull request comment
+    default: ${{ github.token }}
+outputs:
+  url:
+    description: The link that opens the machine
+    value: ${{ steps.preflight.outputs.url }}
+runs:
+  using: composite
+  steps:
+    - id: preflight
+      shell: bash
+      run: npx --yes @cryosleep/preflight@0.0.0
+      env:
+        INPUT_RUN: ${{ inputs.run }}
+        INPUT_START: ${{ inputs.start }}
+        INPUT_DISTRO: ${{ inputs.distro }}
+        INPUT_MEMORY: ${{ inputs.memory }}
+        INPUT_API: ${{ inputs.api }}
+        INPUT_WEB: ${{ inputs.web }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}

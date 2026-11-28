@@ -1,0 +1,35 @@
+{
+  "name": "@cryosleep/preflight",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Give every pull request a running machine with the branch already built",
+  "license": "MIT",
+  "bin": {
+    "cryosleep-preflight": "dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@cryosleep/blackbox": "workspace:*",
+    "@cryosleep/shuttle": "workspace:*",
+    "unkernel": "0.2.0-261127-3b71fa5"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@cryosleep/intercom": "workspace:*",
+    "jose": "6.2.18"
+  }
+}
