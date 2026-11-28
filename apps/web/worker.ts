@@ -22,10 +22,13 @@ export default {
 			"content-type": "application/octet-stream",
 			"accept-ranges": "bytes",
 			etag: object.httpEtag,
-			"cache-control": "public, max-age=31536000, immutable",
+			"cache-control": "public, max-age=3600, must-revalidate",
 		});
 		if (!("body" in object))
-			return new Response(null, { status: 304, headers });
+			return new Response(null, {
+				status: request.headers.has("if-match") ? 412 : 304,
+				headers,
+			});
 		let range = object.range;
 		if (range && "offset" in range && request.headers.has("range")) {
 			let start = range.offset ?? 0;
