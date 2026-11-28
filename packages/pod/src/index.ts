@@ -10,6 +10,7 @@ export { isKey } from "./key";
 
 export const FORMAT = 1;
 const MAGIC = new TextEncoder().encode("CRYOPOD1");
+const CHUNK = 1 << 20;
 
 export type Manifest = {
 	format: typeof FORMAT;
@@ -99,6 +100,14 @@ type Transform = {
 	writable: WritableStream<BufferSource>;
 };
 
+function owned(chunk: Uint8Array): Uint8Array<ArrayBuffer> {
+	return isPlain(chunk) ? chunk : chunk.slice();
+}
+
+function isPlain(chunk: Uint8Array): chunk is Uint8Array<ArrayBuffer> {
+	return chunk.buffer instanceof ArrayBuffer;
+}
+
 function through(
 	source: ReadableStream<Uint8Array>,
 	transform: Transform,
@@ -108,7 +117,7 @@ function through(
 	let pump = async () => {
 		try {
 			for (let r = await reader.read(); !r.done; r = await reader.read())
-				await writer.write(r.value.slice());
+				await writer.write(owned(r.value));
 			await writer.close();
 		} catch (err) {
 			await writer.abort(err);
@@ -146,12 +155,16 @@ function container(p: Pod): ReadableStream<Uint8Array> {
 	let manifest = new TextEncoder().encode(JSON.stringify(p.manifest));
 	let length = new Uint8Array(4);
 	new DataView(length.buffer).setUint32(0, manifest.length, true);
-	let parts = [MAGIC, length, manifest, encodeSnapshot(p.snapshot)];
+	let body = encodeSnapshot(p.snapshot);
+	let head = [MAGIC, length, manifest];
+	let offset = 0;
 	return new ReadableStream({
 		pull(controller) {
-			let next = parts.shift();
-			if (next) controller.enqueue(next);
-			else controller.close();
+			let next = head.shift();
+			if (next) return controller.enqueue(next);
+			if (offset >= body.length) return controller.close();
+			controller.enqueue(body.subarray(offset, offset + CHUNK));
+			offset += CHUNK;
 		},
 	});
 }
@@ -212,7 +225,7 @@ export async function open(
 	if (!isKey(secret)) throw new Error("Invalid pod key");
 	let source =
 		input instanceof Uint8Array
-			? new Blob([input.slice()]).stream()
+			? new Blob([owned(input)]).stream()
 			: input instanceof Blob
 				? input.stream()
 				: input;
