@@ -1,11 +1,11 @@
 {
   "compilerOptions": {
     "strict": true,
-    "target": "es2023",
+    "target": "es2024",
     "module": "preserve",
     "moduleResolution": "bundler",
     "customConditions": ["node"],
-    "lib": ["es2023", "dom", "dom.iterable"],
+    "lib": ["es2024", "dom", "dom.iterable"],
     "types": ["bun"],
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,

@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "rootDir": "packages",
+    "outDir": ".types",
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "stripInternal": true
+  },
+  "include": ["packages/*/src"],
+  "exclude": [
+    "packages/*/src/**/*.test.ts",
+    "packages/*/src/fixtures/**",
+    "packages/*/src/**/*.tmp.ts"
+  ]
+}
