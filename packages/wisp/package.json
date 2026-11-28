@@ -1,0 +1,54 @@
+{
+  "name": "@cryosleep/wisp",
+  "version": "0.0.0",
+  "type": "module",
+  "description": "A Wisp v2 client and server, with v1 fallback, for browsers, Bun, Node and Cloudflare Workers",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./packet": {
+      "types": "./dist/packet.d.ts",
+      "default": "./dist/packet.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./bun": {
+      "types": "./dist/bun.d.ts",
+      "default": "./dist/bun.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    },
+    "./workers": {
+      "types": "./dist/workers.d.ts",
+      "default": "./dist/workers.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "wisp",
+    "websocket",
+    "tcp",
+    "udp",
+    "proxy",
+    "cloudflare-workers"
+  ],
+  "devDependencies": {
+    "ws": "8.23.1",
+    "@types/ws": "8.18.2",
+    "unkernel": "0.2.0-261127-3b71fa5",
+    "miniflare": "5.20261127.0-beta"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

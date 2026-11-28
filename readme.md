@@ -20,6 +20,7 @@ cryosleep boots a real Linux machine in your browser (or Node), then lets you fr
 | [`@cryosleep/bridge`](packages/bridge)       | Multiplayer machines over WebRTC, with host hand-off                   |
 | [`@cryosleep/preflight`](packages/preflight) | A GitHub Action: every PR gets a machine with the branch already built |
 | [`cryosleep`](packages/cli)                  | The CLI: `cryosleep run`, `cryosleep open <link>`                      |
+| [`@cryosleep/wisp`](packages/wisp)           | A Wisp v2 client and server (v1 fallback) for Bun, Node and Workers    |
 
 ## Try it
 
