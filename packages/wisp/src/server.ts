@@ -74,6 +74,8 @@ export type Options<R> = {
 	local?: boolean;
 	/** Counts bytes through a stream. Return `false` to close the stream with `Reason.Throttled`. */
 	meter?(bytes: number, direction: "up" | "down", meta: Meta<R>): boolean;
+	/** Called once when the session ends, to save what `meter` counted. */
+	end?(meta: Meta<R>): void;
 };
 
 export namespace Options {
@@ -187,6 +189,7 @@ export function create<R>(dialer: Dialer, options: Options<R> = {}): Server<R> {
 				state = "closed";
 				for (let [id, s] of streams) end(id, s, Reason.Unknown, false);
 				socket.close(1000);
+				options.end?.(meta);
 				finish();
 			};
 
