@@ -1,26 +1,34 @@
 import { fileURLToPath } from "node:url";
 
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import solid from "vite-plugin-solid";
 
-const packages = fileURLToPath(new URL("../../packages", import.meta.url));
+import { headers } from "./headers";
 
-export default defineConfig({
-	plugins: [solid()],
-	optimizeDeps: { exclude: ["@ui-sdk/core"] },
-	resolve: {
-		alias: [
-			{
-				find: /^@cryosleep\/(\w+)\/(\w+)$/,
-				replacement: `${packages}/$1/src/$2.ts`,
-			},
-			{
-				find: /^@cryosleep\/(\w+)$/,
-				replacement: `${packages}/$1/src/index.ts`,
-			},
-		],
-	},
-	// The unkernel SDK is one ~950 kB chunk, loaded only when a machine thaws.
-	build: { target: "es2023", chunkSizeWarningLimit: 1000 },
-	server: { port: 5173 },
+const packages = fileURLToPath(new URL("../../packages", import.meta.url));
+const root = fileURLToPath(new URL(".", import.meta.url));
+
+export default defineConfig(({ mode }) => {
+	let api =
+		loadEnv(mode, root, "VITE_").VITE_API ?? "https://api.cryosleep.dev";
+	return {
+		plugins: [solid(), headers(api)],
+		define: { "import.meta.env.VITE_API": JSON.stringify(api) },
+		optimizeDeps: { exclude: ["@ui-sdk/core"] },
+		resolve: {
+			alias: [
+				{
+					find: /^@cryosleep\/(\w+)\/(\w+)$/,
+					replacement: `${packages}/$1/src/$2.ts`,
+				},
+				{
+					find: /^@cryosleep\/(\w+)$/,
+					replacement: `${packages}/$1/src/index.ts`,
+				},
+			],
+		},
+		// The unkernel SDK is one ~950 kB chunk, loaded only when a machine thaws.
+		build: { target: "es2023", chunkSizeWarningLimit: 1000 },
+		server: { port: 5173 },
+	};
 });

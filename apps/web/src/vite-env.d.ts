@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
 type ImportMetaEnv = {
-	readonly VITE_API?: string;
+	readonly VITE_API: string;
 	readonly VITE_TURNSTILE_SITE?: string;
 };

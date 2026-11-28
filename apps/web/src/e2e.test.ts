@@ -6,24 +6,32 @@ import {
 	setDefaultTimeout,
 	test,
 } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { chromium } from "playwright";
-import { createServer } from "vite";
+import { build, createServer, preview } from "vite";
 
 import { worker } from "../../api/src/testing";
 
 import type { Browser, Page } from "playwright";
-import type { ViteDevServer } from "vite";
+import type { PreviewServer, ViteDevServer } from "vite";
 import type { Worker } from "../../api/src/testing";
 
 setDefaultTimeout(180_000);
 
 let w: Worker;
 let vite: ViteDevServer;
+let site: PreviewServer;
+let out = "";
 let browser: Browser;
+let dev = "";
 let origin = "";
 let errors: string[] = [];
+
+let root = join(import.meta.dir, "..");
+let configFile = join(root, "vite.config.ts");
 
 beforeAll(async () => {
 	w = await worker((request) =>
@@ -31,22 +39,39 @@ beforeAll(async () => {
 			? Response.json({ success: true })
 			: undefined,
 	);
+	process.env.VITE_API = w.base;
+	out = await mkdtemp(join(tmpdir(), "cryosleep-web-"));
+	await build({
+		root,
+		configFile,
+		build: { outDir: out, emptyOutDir: true },
+		logLevel: "silent",
+	});
+	site = await preview({
+		root,
+		configFile,
+		build: { outDir: out },
+		preview: { host: "127.0.0.1", port: 0 },
+		logLevel: "silent",
+	});
+	origin = site.resolvedUrls!.local[0]!.replace(/\/$/, "");
 	vite = await createServer({
-		root: join(import.meta.dir, ".."),
-		configFile: join(import.meta.dir, "../vite.config.ts"),
+		root,
+		configFile,
 		server: { host: "127.0.0.1", port: 0 },
-		define: { "import.meta.env.VITE_API": JSON.stringify(w.base) },
 		logLevel: "silent",
 	});
 	await vite.listen();
-	origin = vite.resolvedUrls!.local[0]!.replace(/\/$/, "");
+	dev = vite.resolvedUrls!.local[0]!.replace(/\/$/, "");
 	browser = await chromium.launch();
 });
 
 afterAll(async () => {
 	await browser?.close();
 	await vite?.close();
+	await site?.close();
 	await w?.dispose();
+	if (out) await rm(out, { recursive: true, force: true });
 });
 
 async function open(url: string): Promise<Page> {
@@ -117,7 +142,7 @@ describe("web", () => {
 	});
 
 	test("an assistant can find every control, and needs a person to share", async () => {
-		let page = await open(`${origin}/`);
+		let page = await open(`${dev}/`);
 		await page.waitForFunction(() => "cryosleepAgent" in globalThis);
 		await page.getByRole("button", { name: "Thaw a machine" }).click();
 		await page.waitForSelector(".xterm-rows");
