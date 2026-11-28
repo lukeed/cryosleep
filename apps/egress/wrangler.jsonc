@@ -1,0 +1,23 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "cryosleep-egress",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-20",
+	"routes": [{ "pattern": "egress.cryosleep.dev", "custom_domain": true }],
+	"observability": { "enabled": true },
+	"alias": {
+		"@cryosleep/wisp/server": "../../packages/wisp/src/server.ts",
+		"@cryosleep/wisp/workers": "../../packages/wisp/src/workers.ts",
+	},
+	"vars": {
+		"WEB_ORIGIN": "https://cryosleep.dev",
+		"API_ORIGIN": "https://api.cryosleep.dev",
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "cryosleep",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+		},
+	],
+}

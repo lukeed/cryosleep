@@ -11,6 +11,8 @@ export type Limits = {
 	/** How long a pod lives, in ms. */
 	ttl: number;
 	roomsPerDay: number;
+	/** Bytes a machine may send and receive through the Wisp egress, per day. */
+	egressPerDay: number;
 };
 
 export const LIMITS: Record<Plan, Limits> = {
@@ -20,6 +22,7 @@ export const LIMITS: Record<Plan, Limits> = {
 		bytesPerDay: 125 * MB,
 		ttl: DAY,
 		roomsPerDay: 5,
+		egressPerDay: 0,
 	},
 	free: {
 		podBytes: 256 * MB,
@@ -27,6 +30,7 @@ export const LIMITS: Record<Plan, Limits> = {
 		bytesPerDay: 2 * GB,
 		ttl: 30 * DAY,
 		roomsPerDay: 50,
+		egressPerDay: 1 * GB,
 	},
 	ci: {
 		podBytes: 256 * MB,
@@ -34,6 +38,7 @@ export const LIMITS: Record<Plan, Limits> = {
 		bytesPerDay: 10 * GB,
 		ttl: 30 * DAY,
 		roomsPerDay: 0,
+		egressPerDay: 0,
 	},
 };
 
@@ -42,6 +47,9 @@ export const ANON_BUDGET = { count: 2000, bytes: 10 * GB };
 
 /** Every CI upload together, per day: anyone can make repositories, so a per-repository quota alone has no ceiling. */
 export const CI_BUDGET = { count: 20_000, bytes: 500 * GB };
+
+/** Every machine's Wisp egress together, per day: a circuit breaker for abuse. */
+export const EGRESS_BUDGET = 200 * GB;
 
 /** All repositories of one GitHub owner, per day. */
 export const OWNER_BUDGET = { count: 1000, bytes: 50 * GB };
