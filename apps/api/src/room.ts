@@ -48,8 +48,10 @@ function peerId(): string {
  * One bridge room: WebRTC signaling, host election and hand-off, and a relay for peers that cannot connect directly.
  * The link holds a secret s. The room id is sha256(sha256(s)), and joining sends sha256(s) as proof, so the server never learns s.
  */
+type Ice = { servers: unknown; until: number };
+
 export class Room extends DurableObject<Env> {
-	#ice: { servers: unknown; until: number } | undefined;
+	#ice: Ice | undefined;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -116,6 +118,7 @@ export class Room extends DurableObject<Env> {
 
 	async #turn(): Promise<unknown> {
 		if (!this.env.TURN_KEY_ID || !this.env.TURN_KEY_TOKEN) return [];
+		this.#ice ??= await this.ctx.storage.get<Ice>("ice");
 		if (this.#ice && this.#ice.until > Date.now()) return this.#ice.servers;
 		let res = await fetch(
 			`https://rtc.live.cloudflare.com/v1/turn/keys/${this.env.TURN_KEY_ID}/credentials/generate-ice-servers`,
@@ -127,14 +130,15 @@ export class Room extends DurableObject<Env> {
 				},
 				body: JSON.stringify({ ttl: 86400 }),
 			},
-		);
-		let data: unknown = await res.json().catch(() => undefined);
-		let servers =
-			typeof data === "object" && data !== null && "iceServers" in data
-				? data.iceServers
-				: [];
-		this.#ice = { servers, until: Date.now() + 3600_000 };
-		return servers;
+		).catch(() => undefined);
+		let data: unknown = res?.ok
+			? await res.json().catch(() => undefined)
+			: undefined;
+		if (typeof data !== "object" || data === null || !("iceServers" in data))
+			return [];
+		this.#ice = { servers: data.iceServers, until: Date.now() + 3600_000 };
+		await this.ctx.storage.put("ice", this.#ice);
+		return this.#ice.servers;
 	}
 
 	#relay: { day: string; bytes: number; saved: number } | undefined;

@@ -15,15 +15,25 @@ setDefaultTimeout(60_000);
 
 let w: Worker;
 let access = "";
+let turn = { up: false, calls: 0 };
 
 beforeAll(async () => {
-	w = await worker(async (request) => {
-		let url = new URL(request.url);
-		if (url.hostname === "challenges.cloudflare.com")
-			return Response.json({ success: true });
-		if (url.href === "https://api.github.com/applications/client-id/token")
-			return Response.json({ user: { id: 9, login: "host" } });
-	});
+	w = await worker(
+		async (request) => {
+			let url = new URL(request.url);
+			if (url.hostname === "challenges.cloudflare.com")
+				return Response.json({ success: true });
+			if (url.href === "https://api.github.com/applications/client-id/token")
+				return Response.json({ user: { id: 9, login: "host" } });
+			if (url.hostname === "rtc.live.cloudflare.com") {
+				turn.calls++;
+				return turn.up
+					? Response.json({ iceServers: [{ urls: "turn:turn.example" }] })
+					: new Response("down", { status: 503 });
+			}
+		},
+		{ TURN_KEY_ID: "turn-id", TURN_KEY_TOKEN: "turn-token" },
+	);
 	let res = await w.fetch("/auth/token", {
 		method: "POST",
 		body: JSON.stringify({ github_token: "gh" }),
@@ -103,6 +113,27 @@ async function connect(id: string): Promise<Socket> {
 }
 
 describe("rooms", () => {
+	test("hand out TURN servers, keep them an hour, and retry when the service failed", async () => {
+		let secret = "turn secret";
+		let { id } = await open(secret);
+		let welcome = async () => {
+			let s = await connect(id);
+			s.send(
+				JSON.stringify({ t: "join", proof: await proof(secret), name: "t" }),
+			);
+			let msg = await s.next("welcome");
+			s.close();
+			return msg.ice;
+		};
+		turn = { up: false, calls: 0 };
+		expect(await welcome()).toEqual([]);
+		turn.up = true;
+		expect(await welcome()).toEqual([{ urls: "turn:turn.example" }]);
+		expect(await welcome()).toEqual([{ urls: "turn:turn.example" }]);
+		expect(turn.calls).toBe(2);
+		turn.up = false;
+	});
+
 	test("refuse a socket for a room that was never opened", async () => {
 		let res = await w.fetch(`/api/rooms/${await sha("never")}/ws`, {
 			headers: { upgrade: "websocket" },
