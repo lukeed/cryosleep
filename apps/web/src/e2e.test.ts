@@ -1,0 +1,110 @@
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
+import { join } from "node:path";
+
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+import { worker } from "../../api/src/testing";
+
+import type { Browser, Page } from "playwright";
+import type { ViteDevServer } from "vite";
+import type { Worker } from "../../api/src/testing";
+
+setDefaultTimeout(180_000);
+
+let w: Worker;
+let vite: ViteDevServer;
+let browser: Browser;
+let origin = "";
+let errors: string[] = [];
+
+beforeAll(async () => {
+	w = await worker((request) =>
+		new URL(request.url).hostname === "challenges.cloudflare.com"
+			? Response.json({ success: true })
+			: undefined,
+	);
+	vite = await createServer({
+		root: join(import.meta.dir, ".."),
+		configFile: join(import.meta.dir, "../vite.config.ts"),
+		server: { host: "127.0.0.1", port: 0 },
+		define: { "import.meta.env.VITE_API": JSON.stringify(w.base) },
+		logLevel: "silent",
+	});
+	await vite.listen();
+	origin = vite.resolvedUrls!.local[0]!.replace(/\/$/, "");
+	browser = await chromium.launch();
+});
+
+afterAll(async () => {
+	await browser?.close();
+	await vite?.close();
+	await w?.dispose();
+});
+
+async function open(url: string): Promise<Page> {
+	let page = await (
+		await browser.newContext({ viewport: { width: 1280, height: 800 } })
+	).newPage();
+	page.on("pageerror", (e) => errors.push(e.message));
+	page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+	await page.goto(url);
+	return page;
+}
+
+async function screen(page: Page, pattern: RegExp): Promise<void> {
+	await page.waitForFunction(
+		(re) =>
+			new RegExp(re).test(
+				document.querySelector(".xterm-rows")?.textContent ?? "",
+			),
+		pattern.source,
+		{ timeout: 60_000 },
+	);
+}
+
+describe("web", () => {
+	test("thaws a machine, shares it as a link, and the link thaws the same machine elsewhere", async () => {
+		let a = await open(`${origin}/`);
+		await a.getByRole("button", { name: "Thaw", exact: true }).click();
+		await a.waitForSelector(".xterm-rows");
+		await screen(a, /⇒/);
+		await a.keyboard.type(
+			"echo frozen-$((6*7)) > ~/note; cd /tmp; echo st''ored\n",
+		);
+		await screen(a, /stored/);
+
+		await a.getByRole("button", { name: "Share" }).click();
+		let field = a.locator(".sheet input[aria-label=Link]");
+		await field.waitFor({ timeout: 120_000 });
+		let link = await field.inputValue();
+		expect(link).toMatch(
+			new RegExp(`^${origin}/b/[\\w-]{22}#AGE-SECRET-KEY-1`),
+		);
+
+		let b = await open(link);
+		await b.waitForSelector("dl");
+		expect(await b.locator("dl").innerText()).toContain("alpine");
+		await b.getByRole("button", { name: "Thaw", exact: true }).click();
+		await b.waitForSelector(".xterm-rows", { timeout: 120_000 });
+		await screen(b, /⇒/);
+		await b.keyboard.type("cat ~/note; pwd\n");
+		await screen(b, /frozen-42[\s\S]*\/tmp/);
+		expect(errors).toEqual([]);
+	});
+
+	test("explains a link without its key", async () => {
+		let page = await open(`${origin}/b/aaaaaaaaaaaaaaaaaaaaaa`);
+		await page.waitForSelector(".error");
+		expect(await page.locator(".error").innerText()).toContain(
+			"missing its key",
+		);
+	});
+});

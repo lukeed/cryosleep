@@ -1,0 +1,33 @@
+{
+  "private": true,
+  "name": "@cryosleep/web",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "assets": "bun assets.ts",
+    "build": "bun assets.ts && vite build",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cryosleep/blackbox": "workspace:*",
+    "@cryosleep/bridge": "workspace:*",
+    "@cryosleep/intercom": "workspace:*",
+    "@cryosleep/pod": "workspace:*",
+    "@cryosleep/shuttle": "workspace:*",
+    "@fontsource/chakra-petch": "5.3.0",
+    "@fontsource/ibm-plex-mono": "5.3.0",
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@solidjs/web": "2.0.4",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/xterm": "6.0.0",
+    "solid-js": "2.0.4",
+    "unkernel": "0.2.0-261127-3b71fa5"
+  },
+  "devDependencies": {
+    "babel-preset-solid": "2.0.0-rc.2",
+    "vite": "8.4.0",
+    "vite-plugin-solid": "3.0.0-next.27",
+    "wrangler": "4.169.0",
+    "playwright": "1.65.1"
+  }
+}

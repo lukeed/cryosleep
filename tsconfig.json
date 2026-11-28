@@ -16,5 +16,5 @@
       "@cryosleep/*": ["./packages/*/src/index.ts"]
     }
   },
-  "include": ["packages/*/src", "build.ts"]
+  "include": ["packages/*/src", "apps/web/src/*.test.ts", "build.ts"]
 }
