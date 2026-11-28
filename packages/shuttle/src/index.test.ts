@@ -126,6 +126,22 @@ describe("shuttle", () => {
 	);
 
 	test(
+		"resumes a machine that had a network where there is none, offline",
+		async () => {
+			let vm = await createKernel({ memoryMiB: 256, net: shuttle.offline });
+			machines.push(vm);
+			await vm.exec("sh", ["-c", "echo had-net > /root/n"]);
+			let p = await shuttle.suspend(vm);
+			let back = await shuttle.resume(p);
+			machines.push(back);
+			expect((await back.exec("cat", ["/root/n"])).stdout.trim()).toBe(
+				"had-net",
+			);
+		},
+		MINUTE,
+	);
+
+	test(
 		"refuses a pod from another unkernel version",
 		async () => {
 			let { vm } = await busy();

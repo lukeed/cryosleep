@@ -9,6 +9,7 @@ import type {
 	CreateKernelOptions,
 	KernelInstance,
 	KernelSnapshot,
+	NetBackend,
 	SnapshotOptions,
 } from "unkernel";
 
@@ -55,8 +56,32 @@ export async function suspend(
 	return pod.create(snapshot, { title: options.title, distro: options.distro });
 }
 
+/** A network that refuses everything: for restoring a machine that had a network card where there is none to give it. */
+export const offline: NetBackend = {
+	connect(_, ev) {
+		setTimeout(
+			() =>
+				ev.onClose(
+					Object.assign(new Error("offline"), { code: "ECONNREFUSED" }),
+				),
+			0,
+		);
+		return {
+			write() {},
+			end() {},
+			destroy() {},
+			pause() {},
+			resume() {},
+			buffered: 0,
+		};
+	},
+	async lookup() {
+		throw Object.assign(new Error("offline"), { code: "ENOTFOUND" });
+	},
+};
+
 /**
- * Starts a machine from a pod, where it left off. Attach to `pod.manifest.sessions` (eg with an intercom host) to get the terminals back.
+ * Starts a machine from a pod, where it left off. A pod frozen with a network card gets the `offline` network unless you pass one. Attach to `pod.manifest.sessions` (eg with an intercom host) to get the terminals back.
  * @example let vm = await shuttle.resume(p); await host.adopt(p.manifest.sessions);
  */
 export async function resume(
@@ -67,8 +92,11 @@ export async function resume(
 	if (why) throw new Error(`This pod cannot resume here: ${why}`);
 	let { distro, ...rest } = options;
 	let source = distro ?? p.manifest.distro?.url;
+	let needsNet =
+		p.snapshot.devices?.network !== undefined && rest.net === undefined;
 	return createKernel({
 		...rest,
+		...(needsNet ? { net: offline } : {}),
 		...(source ? { distro: source } : {}),
 		restore: p.snapshot,
 	});
