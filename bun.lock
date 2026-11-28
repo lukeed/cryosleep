@@ -76,6 +76,18 @@
         "unkernel": "0.2.0-261127-3b71fa5",
       },
     },
+    "packages/cli": {
+      "name": "cryosleep",
+      "version": "0.0.0",
+      "bin": {
+        "cryosleep": "dist/bin.js",
+      },
+      "dependencies": {
+        "@cryosleep/blackbox": "workspace:*",
+        "@cryosleep/shuttle": "workspace:*",
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+    },
     "packages/intercom": {
       "name": "@cryosleep/intercom",
       "version": "0.0.0",
@@ -499,6 +511,8 @@
     "convert-source-map": ["convert-source-map@2.0.0", "", {}, "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg=="],
 
     "cookie": ["cookie@1.1.1", "", {}, "sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ=="],
+
+    "cryosleep": ["cryosleep@workspace:packages/cli"],
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 
