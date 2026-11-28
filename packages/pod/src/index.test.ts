@@ -78,14 +78,8 @@ describe("seal and open", () => {
 
 	test("opens from a stream and a blob", async () => {
 		let { data, key } = await sealed(pod.create(snapshot));
-		let fromStream = await pod.open(
-			new Blob([data]).stream(),
-			key,
-		);
-		let fromBlob = await pod.open(
-			new Blob([data]),
-			key,
-		);
+		let fromStream = await pod.open(new Blob([data]).stream(), key);
+		let fromBlob = await pod.open(new Blob([data]), key);
 		expect(fromStream.manifest).toEqual(fromBlob.manifest);
 	});
 

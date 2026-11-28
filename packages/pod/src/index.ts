@@ -18,7 +18,7 @@ export type Manifest = {
 	/** Guest memory in MiB. */
 	memory: number;
 	cpus: number;
-	/** Detachable terminal sessions to attach to after a restore. */
+	/** Detachable terminal sessions to attach to after a restore. Defaults to the ones the snapshot lists. */
 	sessions: string[];
 };
 
@@ -93,7 +93,7 @@ export function create(snapshot: KernelSnapshot, options: Options = {}): Pod {
 			distro: options.distro,
 			memory: Math.round(snapshot.memory.byteLength / 1048576),
 			cpus: snapshot.cpus ?? 1,
-			sessions: options.sessions ?? [],
+			sessions: options.sessions ?? snapshot.ttys?.map((t) => t.id) ?? [],
 		},
 		snapshot,
 	};

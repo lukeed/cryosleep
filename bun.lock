@@ -10,6 +10,16 @@
         "typescript": "7.0.2",
       },
     },
+    "packages/intercom": {
+      "name": "@cryosleep/intercom",
+      "version": "0.0.0",
+      "devDependencies": {
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+      "peerDependencies": {
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+    },
     "packages/pod": {
       "name": "@cryosleep/pod",
       "version": "0.0.0",
@@ -25,6 +35,8 @@
     },
   },
   "packages": {
+    "@cryosleep/intercom": ["@cryosleep/intercom@workspace:packages/intercom"],
+
     "@cryosleep/pod": ["@cryosleep/pod@workspace:packages/pod"],
 
     "@noble/ciphers": ["@noble/ciphers@2.4.0", "", {}, "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw=="],
