@@ -7,8 +7,13 @@ const packages = fileURLToPath(new URL("../../packages", import.meta.url));
 
 export default defineConfig({
 	plugins: [solid()],
+	optimizeDeps: { exclude: ["@ui-sdk/core"] },
 	resolve: {
 		alias: [
+			{
+				find: /^@cryosleep\/(\w+)\/(\w+)$/,
+				replacement: `${packages}/$1/src/$2.ts`,
+			},
 			{
 				find: /^@cryosleep\/(\w+)$/,
 				replacement: `${packages}/$1/src/index.ts`,

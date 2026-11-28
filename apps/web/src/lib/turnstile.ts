@@ -35,6 +35,7 @@ export async function challenge(el: HTMLElement): Promise<string> {
 			sitekey: TURNSTILE_SITE,
 			theme: "dark",
 			size: "flexible",
+			appearance: "interaction-only",
 			callback(token: string) {
 				resolve(token);
 				setTimeout(() => api.remove(id), 0);

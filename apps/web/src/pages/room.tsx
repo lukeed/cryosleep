@@ -1,13 +1,27 @@
-import * as bridge from "@cryosleep/bridge";
-import * as shuttle from "@cryosleep/shuttle";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { isKey } from "@cryosleep/pod/key";
+import { Button } from "@ui-sdk/solid/button";
+import { Field, FieldLabel } from "@ui-sdk/solid/field";
+import { Input } from "@ui-sdk/solid/input";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
+import {
+	createSignal,
+	For,
+	lazy,
+	Loading,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 
-import { Console } from "../components/console";
 import * as auth from "../lib/auth";
 import { API, KERNEL } from "../lib/config";
-import * as machine from "../lib/machine";
 
+import type { Hosting, PeerInfo, Room as Crew } from "@cryosleep/bridge";
 import type { Client } from "@cryosleep/intercom";
+
+const Console = lazy(() => import("../components/console"), {
+	export: "Console",
+});
 
 const NAMES = [
 	"ripley",
@@ -22,16 +36,21 @@ const NAMES = [
 	"vasquez",
 ];
 
+function secretOf(): string | undefined {
+	let hash = decodeURIComponent(location.hash.slice(1));
+	return location.pathname === "/r" && isKey(hash) ? hash : undefined;
+}
+
 /** /r#secret: join a crew. View the host's terminals, and take over the machine when it is handed to you. */
 export function Room() {
-	let secret = bridge.parse(location.href);
+	let secret = secretOf();
 	let [name, setName] = createSignal(
 		auth.user()?.login ?? NAMES[Math.floor(Math.random() * NAMES.length)]!,
 	);
-	let [room, setRoom] = createSignal<bridge.Room | undefined>();
+	let [room, setRoom] = createSignal<Crew | undefined>();
 	let [client, setClient] = createSignal<Client | undefined>();
-	let [hosting, setHosting] = createSignal<bridge.Hosting | undefined>();
-	let [peers, setPeers] = createSignal<bridge.PeerInfo[]>([]);
+	let [hosting, setHosting] = createSignal<Hosting | undefined>();
+	let [peers, setPeers] = createSignal<PeerInfo[]>([]);
 	let [status, setStatus] = createSignal("");
 	let [error, setError] = createSignal(
 		secret
@@ -43,6 +62,11 @@ export function Room() {
 		if (!secret) return;
 		setStatus("docking");
 		try {
+			let [bridge, shuttle, machine] = await Promise.all([
+				import("@cryosleep/bridge"),
+				import("@cryosleep/shuttle"),
+				import("../lib/machine"),
+			]);
 			let r = await bridge.join(secret, {
 				api: API,
 				web: location.origin,
@@ -52,7 +76,10 @@ export function Room() {
 			setPeers(r.peers());
 			r.watch(() => setPeers(r.peers()));
 			bridge.follow(r, {
-				resume: (p) => shuttle.resume(p, { kernel: KERNEL }),
+				resume: async (p) =>
+					shuttle.resume(p, {
+						kernel: await WebAssembly.compileStreaming(fetch(KERNEL)),
+					}),
 				progress: (got, total) =>
 					setStatus(
 						`receiving the machine ${total ? Math.round((got / total) * 100) : 0}%`,
@@ -81,6 +108,7 @@ export function Room() {
 		let r = room();
 		let h = hosting();
 		if (!r || !h) return;
+		let bridge = await import("@cryosleep/bridge");
 		setStatus("handing over");
 		setClient(undefined);
 		setHosting(undefined);
@@ -93,29 +121,37 @@ export function Room() {
 				{(c) => (
 					<main class="shell machine-page">
 						<div class="panel">
-							<Console
-								client={c()}
-								status={
-									<span class="status">
-										<span class="led" data-state="running" />
-										<strong>{status()}</strong> · {peers().length + 1} aboard
-									</span>
-								}
-								actions={
-									<Show when={hosting() && peers().length}>
-										<For each={peers()}>
-											{(p) => (
-												<button
-													class="button ghost"
-													onClick={() => void handoff(p.id)}
-												>
-													Hand to {p.name}
-												</button>
-											)}
-										</For>
-									</Show>
-								}
-							/>
+							<Loading>
+								<Console
+									client={c()}
+									status={
+										<span class="status">
+											<span class="led" data-state="running" />
+											<strong>{status()}</strong> · {peers().length + 1} aboard
+										</span>
+									}
+									actions={
+										<Show when={hosting() && peers().length > 0}>
+											<Menu onAction={(id) => void handoff(String(id))}>
+												<MenuTrigger class="button ghost">Hand off</MenuTrigger>
+												<MenuContent class="menu panel">
+													<For each={peers()}>
+														{(p) => (
+															<MenuItem
+																class="menu-item"
+																value={p.id}
+																data-agent-confirm={`Gives this machine to ${p.name}; it stops running here`}
+															>
+																Hand to {p.name}
+															</MenuItem>
+														)}
+													</For>
+												</MenuContent>
+											</Menu>
+										</Show>
+									}
+								/>
+							</Loading>
 						</div>
 					</main>
 				)}
@@ -129,14 +165,15 @@ export function Room() {
 							The machine runs in the host's browser. You share its terminals,
 							peer to peer. The host can hand the machine to you.
 						</p>
-						<label class="field">
-							<span class="label">your name</span>
-							<input
+						<Field class="field">
+							<FieldLabel class="label">Your name</FieldLabel>
+							<Input
+								class="input"
 								value={name()}
 								maxlength={40}
-								onInput={(e) => setName(e.currentTarget.value)}
+								onValueChange={(v) => setName(String(v))}
 							/>
-						</label>
+						</Field>
 						<Show when={status()}>
 							<p class="status">
 								<span class="led" data-state="thawing" />
@@ -146,13 +183,13 @@ export function Room() {
 						<Show when={error()}>
 							<p class="error">{error()}</p>
 						</Show>
-						<button
+						<Button
 							class="button primary"
 							disabled={!secret || !!room()}
 							onClick={join}
 						>
 							Board
-						</button>
+						</Button>
 					</section>
 				</main>
 			</Match>

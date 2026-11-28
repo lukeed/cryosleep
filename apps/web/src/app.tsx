@@ -1,3 +1,11 @@
+import { OverlayHost } from "@ui-sdk/solid/overlays";
+import {
+	Toast,
+	ToastClose,
+	ToastDescription,
+	ToastRegion,
+	ToastTitle,
+} from "@ui-sdk/solid/toast";
 import { lazy, Loading, Match, Switch } from "solid-js";
 
 import { Topbar } from "./components/topbar";
@@ -22,6 +30,16 @@ export function App() {
 					</Match>
 				</Switch>
 			</Loading>
+			<ToastRegion class="toasts" aria-label="Notifications">
+				{() => (
+					<Toast class="toast panel">
+						<ToastTitle class="sheet-title" />
+						<ToastDescription class="sheet-body" />
+						<ToastClose class="button ghost" aria-label="Dismiss" />
+					</Toast>
+				)}
+			</ToastRegion>
+			<OverlayHost />
 		</>
 	);
 }

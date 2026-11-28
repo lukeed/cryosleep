@@ -84,11 +84,7 @@ export function Terminal(props: { term: Term; active: boolean }) {
 		};
 	});
 	return (
-		<div
-			ref={box}
-			class="screen"
-			style={{ display: props.active ? "block" : "none" }}
-		>
+		<div ref={box} class="screen">
 			<div ref={host} class="screen-host" />
 		</div>
 	);

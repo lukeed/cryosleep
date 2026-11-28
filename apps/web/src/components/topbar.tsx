@@ -1,3 +1,4 @@
+import { Button } from "@ui-sdk/solid/button";
 import { Show } from "solid-js";
 
 import * as auth from "../lib/auth";
@@ -13,18 +14,18 @@ export function Topbar() {
 			<Show
 				when={auth.user()}
 				fallback={
-					<button class="button ghost" onClick={() => auth.signIn()}>
+					<Button class="button ghost" onClick={() => auth.signIn()}>
 						Sign in<span class="wide"> with GitHub</span>
-					</button>
+					</Button>
 				}
 			>
 				{(u) => (
 					<span class="status">
 						<span class="led" data-state="running" />
 						<strong>{u().login}</strong>
-						<button class="button ghost" onClick={() => void auth.signOut()}>
+						<Button class="button ghost" onClick={() => auth.signOut()}>
 							Sign out
-						</button>
+						</Button>
 					</span>
 				)}
 			</Show>

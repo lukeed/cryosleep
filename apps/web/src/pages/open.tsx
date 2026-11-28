@@ -1,14 +1,32 @@
 import * as blackbox from "@cryosleep/blackbox";
-import * as shuttle from "@cryosleep/shuttle";
-import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import { Button } from "@ui-sdk/solid/button";
+import {
+	Progress,
+	ProgressIndicator,
+	ProgressLabel,
+	ProgressTrack,
+} from "@ui-sdk/solid/progress";
+import {
+	createSignal,
+	lazy,
+	Loading,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+} from "solid-js";
 
-import { Actions } from "../components/actions";
-import { Console } from "../components/console";
-import { API, KERNEL } from "../lib/config";
-import * as machine from "../lib/machine";
+import { API, DISTROS, KERNEL } from "../lib/config";
 
 import type { Info } from "@cryosleep/blackbox";
 import type { Local } from "../lib/machine";
+
+const Console = lazy(() => import("../components/console"), {
+	export: "Console",
+});
+const Actions = lazy(() => import("../components/actions"), {
+	export: "Actions",
+});
 
 function size(bytes: number): string {
 	return bytes > 1048576
@@ -20,7 +38,7 @@ function size(bytes: number): string {
 export function Open() {
 	let [info, setInfo] = createSignal<Info | undefined>();
 	let [error, setError] = createSignal("");
-	let [progress, setProgress] = createSignal<number | undefined>();
+	let [progress, setProgress] = createSignal<number | null | undefined>();
 	let [local, setLocal] = createSignal<Local | undefined>();
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let parsed = blackbox.parse(location.href);
@@ -40,18 +58,28 @@ export function Open() {
 
 	let thaw = async () => {
 		setProgress(0);
+		setError("");
 		try {
+			let kernel = WebAssembly.compileStreaming(fetch(KERNEL));
+			let tools = Promise.all([
+				import("../lib/machine"),
+				import("@cryosleep/shuttle"),
+			]);
 			let p = await blackbox.open(location.href, {
 				api: API,
 				progress: (got, total) =>
-					setProgress(total ? Math.round((got / total) * 100) : 0),
+					setProgress(total ? Math.round((got / total) * 100) : null),
 			});
+			let name = p.manifest.distro?.name;
+			if (name !== undefined && !DISTROS.some((d) => d === name))
+				throw new Error(
+					`This machine runs ${name}, which this site cannot thaw.`,
+				);
+			setProgress(null);
+			let [machine, shuttle] = await tools;
 			let vm = await shuttle.resume(p, {
-				kernel: KERNEL,
-				distro:
-					machine.distro().url === p.manifest.distro?.url
-						? undefined
-						: p.manifest.distro?.url,
+				kernel: await kernel,
+				distro: name ? `/distros/${name}.erofs` : undefined,
 			});
 			let l = await machine.attach(vm);
 			await l.host.adopt(p.manifest.sessions);
@@ -68,12 +96,14 @@ export function Open() {
 				{(l) => (
 					<main class="shell machine-page">
 						<div class="panel">
-							<Console
-								client={l().client}
-								actions={
-									<Actions local={l()} onMoved={(link) => setMoved(link)} />
-								}
-							/>
+							<Loading>
+								<Console
+									client={l().client}
+									actions={
+										<Actions local={l()} onMoved={(link) => setMoved(link)} />
+									}
+								/>
+							</Loading>
 						</div>
 						<Show when={moved()}>
 							<p class="status" style={{ "margin-top": "10px" }}>
@@ -110,24 +140,26 @@ export function Open() {
 							)}
 						</Show>
 						<Show when={progress() !== undefined}>
-							<div class="progress">
-								<div style={{ width: `${progress()}%` }} />
-							</div>
-							<span class="label">
-								{progress() === 100 ? "thawing" : `downloading ${progress()}%`}
-							</span>
+							<Progress class="progress" value={progress() ?? null}>
+								<ProgressLabel class="label">
+									{progress() === null ? "Thawing" : "Downloading"}
+								</ProgressLabel>
+								<ProgressTrack class="progress-track">
+									<ProgressIndicator class="progress-fill" />
+								</ProgressTrack>
+							</Progress>
 						</Show>
 						<Show when={error()}>
 							<p class="error">{error()}</p>
 						</Show>
-						<div style={{ display: "flex", gap: "10px", "margin-top": "8px" }}>
-							<button
+						<div class="row start">
+							<Button
 								class="button primary"
 								disabled={!info() || progress() !== undefined}
 								onClick={thaw}
 							>
 								Thaw
-							</button>
+							</Button>
 							<a class="button ghost" href="/">
 								What is this?
 							</a>

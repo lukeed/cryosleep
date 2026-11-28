@@ -3,3 +3,6 @@ export const API = import.meta.env.VITE_API ?? "https://api.cryosleep.dev";
 export const TURNSTILE_SITE =
 	import.meta.env.VITE_TURNSTILE_SITE ?? "1x00000000000000000000AA";
 export { default as KERNEL } from "unkernel/unkernel.wasm?url";
+
+/** Distros this site serves itself, from /distros/<name>.erofs. A pod names one; its own URL is never fetched. */
+export const DISTROS = ["alpine", "debian"] as const;

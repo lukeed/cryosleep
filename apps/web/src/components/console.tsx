@@ -1,3 +1,5 @@
+import { Button } from "@ui-sdk/solid/button";
+import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
 import { createSignal, For, onSettled, Show } from "solid-js";
 
 import { Terminal } from "./terminal";
@@ -11,25 +13,21 @@ export function Console(props: {
 	actions?: JSX.Element;
 	status?: JSX.Element;
 }) {
-	let [sessions, setSessions] = createSignal<Session[]>(
-		props.client.sessions(),
-	);
+	let [sessions, setSessions] = createSignal<Session[]>([]);
 	let [terms, setTerms] = createSignal<Term[]>([]);
-	let [active, setActive] = createSignal<string | undefined>();
+	let [active, setActive] = createSignal<string | null>(null);
 	let [error, setError] = createSignal<string | undefined>();
-
-	let size = { cols: 100, rows: 30 };
 
 	let view = async (session?: string) => {
 		let existing = terms().find((t) => t.id === session);
 		if (existing) return setActive(existing.id);
 		try {
-			let term = await props.client.open({ ...size, session });
+			let term = await props.client.open({ cols: 100, rows: 30, session });
 			setTerms([...terms(), term]);
 			setActive(term.id);
 			void term.ended.then(() => {
 				setTerms(terms().filter((t) => t !== term));
-				if (active() === term.id) setActive(terms()[0]?.id);
+				if (active() === term.id) setActive(terms()[0]?.id ?? null);
 			});
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
@@ -37,49 +35,47 @@ export function Console(props: {
 	};
 
 	onSettled(() => {
+		setSessions(props.client.sessions());
 		props.client.watch((list) => setSessions(list));
-		let first = props.client.sessions()[0];
-		void view(first?.id);
+		void view(props.client.sessions()[0]?.id);
 	});
 
 	return (
-		<div class="console">
+		<Tabs
+			class="console"
+			value={active()}
+			onValueChange={(id) => id && void view(id)}
+		>
 			<div class="console-bar">
-				<div class="tabs" role="tablist">
+				<TabsList class="tabs" aria-label="Terminal sessions">
 					<For each={sessions()}>
 						{(s) => (
-							<button
-								class="tab"
-								role="tab"
-								aria-selected={active() === s.id ? "true" : "false"}
-								onClick={() => void view(s.id)}
-							>
+							<TabsTab class="tab" value={s.id}>
 								<span class="led" data-state="running" />
 								{s.title}
 								<Show when={s.viewers > 1}>
 									<span class="viewers">×{s.viewers}</span>
 								</Show>
-							</button>
+							</TabsTab>
 						)}
 					</For>
-					<button
-						class="tab"
-						title="New shell"
-						aria-label="New shell"
-						onClick={() => void view()}
-					>
-						+
-					</button>
-				</div>
+				</TabsList>
+				<Button class="tab" aria-label="New shell" onClick={() => view()}>
+					+
+				</Button>
 				<span class="spacer" />
 				<div class="bar-actions">
 					{props.status}
 					{props.actions}
 				</div>
 			</div>
-			<div style={{ position: "relative", "min-height": "0" }}>
+			<div class="screens">
 				<For each={terms()}>
-					{(t) => <Terminal term={t} active={active() === t.id} />}
+					{(t) => (
+						<TabsPanel class="screen-panel" value={t.id} keepMounted>
+							<Terminal term={t} active={active() === t.id} />
+						</TabsPanel>
+					)}
 				</For>
 				<Show when={error()}>
 					<p class="error" style={{ padding: "12px" }}>
@@ -87,6 +83,6 @@ export function Console(props: {
 					</p>
 				</Show>
 			</div>
-		</div>
+		</Tabs>
 	);
 }

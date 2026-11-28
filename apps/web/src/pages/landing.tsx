@@ -1,3 +1,4 @@
+import { Button } from "@ui-sdk/solid/button";
 import { createSignal, For, lazy, Loading, Match, Switch } from "solid-js";
 
 const Console = lazy(() => import("../components/console"), {
@@ -82,13 +83,13 @@ export function Landing() {
 						your browser.
 					</p>
 					<div class="reveal" style={{ display: "flex", gap: "10px" }}>
-						<button
+						<Button
 							class="button primary"
 							disabled={state() !== "frozen"}
 							onClick={thaw}
 						>
 							Thaw a machine
-						</button>
+						</Button>
 						<a class="button" href="#crew">
 							Meet the crew
 						</a>
@@ -129,9 +130,13 @@ export function Landing() {
 							</span>
 							<Switch>
 								<Match when={state() === "frozen"}>
-									<button class="button primary" onClick={thaw}>
+									<Button
+										class="button primary"
+										aria-label="Thaw pod 01"
+										onClick={thaw}
+									>
 										Thaw
-									</button>
+									</Button>
 								</Match>
 								<Match when={state() === "moved"}>
 									<a class="button primary" href={moved()}>

@@ -88,14 +88,15 @@ async function type(page: Page, text: string): Promise<void> {
 describe("web", () => {
 	test("thaws a machine, shares it as a link, and the link thaws the same machine elsewhere", async () => {
 		let a = await open(`${origin}/`);
-		await a.getByRole("button", { name: "Thaw", exact: true }).click();
+		await a.getByRole("button", { name: "Thaw pod 01" }).click();
 		await a.waitForSelector(".xterm-rows");
 		await screen(a, /⇒/);
 		await type(a, "echo frozen-$((6*7)) > ~/note; cd /tmp; echo st''ored\n");
 		await screen(a, /stored/);
 
 		await a.getByRole("button", { name: "Share" }).click();
-		let field = a.locator(".sheet input[aria-label=Link]");
+		await a.getByRole("button", { name: "Freeze a copy" }).click();
+		let field = a.getByLabel("Share link");
 		await field.waitFor({ timeout: 120_000 });
 		let link = await field.inputValue();
 		expect(link).toMatch(
@@ -113,6 +114,84 @@ describe("web", () => {
 		await type(b, "cat ~/note; pwd\n");
 		await screen(b, /frozen-42[\s\S]*\/tmp/);
 		expect(errors).toEqual([]);
+	});
+
+	test("an assistant can find every control, and needs a person to share", async () => {
+		let page = await open(`${origin}/`);
+		await page.waitForFunction(() => "cryosleepAgent" in globalThis);
+		await page.getByRole("button", { name: "Thaw a machine" }).click();
+		await page.waitForSelector(".xterm-rows");
+		await screen(page, /⇒/);
+
+		let labels = await page.evaluate(() => {
+			let agent = (
+				globalThis as unknown as {
+					cryosleepAgent: {
+						snapshot(): {
+							label?: string;
+							offPage?: boolean;
+							component: string;
+						}[];
+					};
+				}
+			).cryosleepAgent;
+			return agent
+				.snapshot()
+				.filter((e) => !e.offPage && e.component !== "more")
+				.map((e) => e.label ?? "");
+		});
+		expect(labels.every(Boolean)).toBe(true);
+		expect(labels).toEqual(
+			expect.arrayContaining([
+				"Terminal sessions",
+				"New shell",
+				"Machine actions",
+				"Share",
+				"Invite",
+				"Move",
+			]),
+		);
+
+		let run = page.evaluate(() => {
+			let agent = (
+				globalThis as unknown as {
+					cryosleepAgent: {
+						act(
+							a: unknown,
+						): Promise<{ ok: boolean; error?: { message: string } }>;
+					};
+				}
+			).cryosleepAgent;
+			return agent.act({
+				steps: [
+					{ ref: "Share", action: "press" },
+					{ ref: "Freeze a copy", action: "press" },
+				],
+			});
+		});
+		await page
+			.getByRole("alertdialog", { name: "Let the assistant do this?" })
+			.waitFor();
+		await page.getByRole("button", { name: "Allow" }).click();
+		let result = await run;
+		expect(result.ok, result.error?.message).toBe(true);
+		await page
+			.getByText("Copy is frozen", { exact: true })
+			.waitFor({ timeout: 120_000 });
+		let field = page.getByLabel("Share link");
+		if (!(await field.isVisible()))
+			await page.getByRole("button", { name: "Share" }).click();
+		await field.waitFor();
+		let link = await field.inputValue();
+
+		let seen = await page.evaluate(() =>
+			JSON.stringify(
+				(
+					globalThis as unknown as { cryosleepAgent: { snapshot(): unknown } }
+				).cryosleepAgent.snapshot(),
+			),
+		);
+		expect(seen).not.toContain(link.split("#")[1]!);
 	});
 
 	test("explains a link without its key", async () => {
