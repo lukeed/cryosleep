@@ -14,6 +14,11 @@ type Handler = (
 ) => Promise<Response>;
 
 const ROUTES: [string, RegExp, Handler, boolean?][] = [
+	[
+		"GET",
+		/^\/auth\/config$/,
+		async (_, e) => http.json({ github_client_id: e.GITHUB_CLIENT_ID || null }),
+	],
 	["GET", /^\/auth\/github$/, (r, e) => sessions.start(r, e)],
 	["GET", /^\/auth\/github\/callback$/, (r, e) => sessions.callback(r, e)],
 	["POST", /^\/auth\/token$/, (r, e) => sessions.token(r, e)],

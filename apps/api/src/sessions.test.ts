@@ -215,6 +215,14 @@ describe("cli sign-in", () => {
 	});
 });
 
+describe("config", () => {
+	test("publishes the GitHub client id for the CLI's device flow", async () => {
+		expect(await (await w.fetch("/auth/config")).json()).toEqual({
+			github_client_id: "client-id",
+		});
+	});
+});
+
 describe("cors", () => {
 	test("allows the web app without credentials on api routes", async () => {
 		let pre = await w.fetch("/api/pods", {
