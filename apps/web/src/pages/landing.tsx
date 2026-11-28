@@ -1,8 +1,11 @@
-import { createSignal, For, Match, Switch } from "solid-js";
+import { createSignal, For, lazy, Loading, Match, Switch } from "solid-js";
 
-import { Actions } from "../components/actions";
-import { Console } from "../components/console";
-import * as machine from "../lib/machine";
+const Console = lazy(() => import("../components/console"), {
+	export: "Console",
+});
+const Actions = lazy(() => import("../components/actions"), {
+	export: "Actions",
+});
 
 import type { Local } from "../lib/machine";
 
@@ -52,6 +55,7 @@ export function Landing() {
 	let thaw = async () => {
 		setState("thawing");
 		try {
+			let machine = await import("../lib/machine");
 			let vm = await machine.boot((s) => setStage(s));
 			setStage("crew awake");
 			setLocal(await machine.attach(vm));

@@ -1,10 +1,8 @@
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 
 import { fetchDistro } from "unkernel";
 
-let require = createRequire(import.meta.url);
 await mkdir("public/distros", { recursive: true });
 await copyFile(
 	require.resolve("unkernel/unkernel.wasm"),
