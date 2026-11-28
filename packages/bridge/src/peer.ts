@@ -1,0 +1,218 @@
+import type { Channel } from "@cryosleep/intercom";
+import type { Signaling } from "./signal";
+
+export const LANES = { intercom: 0, shuttle: 1 } as const;
+export type Lane = keyof typeof LANES;
+
+const HIGH_WATER = 8 * 1024 * 1024;
+const LOW_WATER = 1024 * 1024;
+
+type Inbox = {
+	push(message: Uint8Array): void;
+	listen(fn: (message: Uint8Array) => void): void;
+};
+
+function inbox(): Inbox {
+	let queue: Uint8Array[] = [];
+	let listener: ((m: Uint8Array) => void) | undefined;
+	return {
+		push(m) {
+			if (listener) listener(m);
+			else queue.push(m);
+		},
+		listen(fn) {
+			listener = fn;
+			for (let m of queue.splice(0)) fn(m);
+		},
+	};
+}
+
+/**
+ * A Channel over an RTCDataChannel, with flow control so large sends never overflow the browser's buffer.
+ * @example let ch = peer.wrap(dc);
+ */
+export function wrap(dc: RTCDataChannel): Channel {
+	dc.binaryType = "arraybuffer";
+	dc.bufferedAmountLowThreshold = LOW_WATER;
+	let box = inbox();
+	let pending: Uint8Array<ArrayBuffer>[] = [];
+	let { promise: closed, resolve } = Promise.withResolvers<void>();
+	let flush = () => {
+		while (
+			pending.length &&
+			dc.readyState === "open" &&
+			dc.bufferedAmount < HIGH_WATER
+		)
+			dc.send(pending.shift()!);
+	};
+	dc.addEventListener("bufferedamountlow", flush);
+	dc.addEventListener("message", (e) =>
+		box.push(new Uint8Array(e.data as ArrayBuffer)),
+	);
+	dc.addEventListener("close", () => resolve());
+	return {
+		send(message) {
+			pending.push(message.slice());
+			flush();
+		},
+		receive: (fn) => box.listen(fn),
+		close: () => dc.close(),
+		closed,
+	};
+}
+
+export type Options = {
+	ice: RTCIceServer[];
+	/** "always" skips WebRTC; "never" waits for a direct connection and never relays. @default "auto" */
+	relay?: "auto" | "always" | "never";
+	/** How long `channel()` waits for a direct connection before it settles for the relay, in ms. @default 8000 */
+	patience?: number;
+	RTCPeerConnection?: typeof RTCPeerConnection;
+};
+
+export type Peer = {
+	id: string;
+	/** The lane's channel. It receives from both the direct connection and the relay, and sends directly once it can. It lives as long as the peer, so its close() does nothing. */
+	channel(lane: Lane): Promise<Channel>;
+	signal(data: unknown): Promise<void>;
+	/** Delivers bytes that arrived through the room relay. */
+	relay(lane: number, data: Uint8Array): void;
+	close(): void;
+};
+
+type Merged = {
+	channel: Channel;
+	box: Inbox;
+	direct: Promise<Channel | undefined>;
+};
+
+/**
+ * A connection to one other peer: WebRTC with perfect negotiation, and the room relay alongside.
+ * @example let p = peer.connect(signaling, "abc12345", { ice });
+ */
+export function connect(
+	signaling: Signaling,
+	id: string,
+	options: Options,
+): Peer {
+	let { relay = "auto", patience = 8000 } = options;
+	let polite = signaling.you > id;
+	let lanes = new Map<number, Merged>();
+	let pc: RTCPeerConnection | undefined;
+	let makingOffer = false;
+	let ignoreOffer = false;
+	let { promise: closed, resolve: close } = Promise.withResolvers<void>();
+
+	if (relay !== "always") {
+		let Ctor = options.RTCPeerConnection ?? RTCPeerConnection;
+		pc = new Ctor({ iceServers: options.ice });
+		let conn = pc;
+		conn.addEventListener("negotiationneeded", async () => {
+			try {
+				makingOffer = true;
+				await conn.setLocalDescription();
+				signaling.send({
+					t: "signal",
+					to: id,
+					data: { description: conn.localDescription },
+				});
+			} finally {
+				makingOffer = false;
+			}
+		});
+		conn.addEventListener("icecandidate", (e) => {
+			if (e.candidate)
+				signaling.send({
+					t: "signal",
+					to: id,
+					data: { candidate: e.candidate },
+				});
+		});
+	}
+
+	for (let lane of Object.values(LANES)) {
+		let box = inbox();
+		let dc = pc?.createDataChannel(`lane-${lane}`, {
+			negotiated: true,
+			id: lane,
+			ordered: true,
+		});
+		let opened: Channel | undefined;
+		let waiting: Uint8Array[] = [];
+		let direct = new Promise<Channel | undefined>((resolve) => {
+			if (!dc) return resolve(undefined);
+			let ready = () => {
+				opened = wrap(dc);
+				opened.receive((m) => box.push(m));
+				for (let m of waiting.splice(0)) opened.send(m);
+				resolve(opened);
+			};
+			if (dc.readyState === "open") ready();
+			else dc.addEventListener("open", ready, { once: true });
+			dc.addEventListener("error", () => resolve(undefined), { once: true });
+		});
+		let channel: Channel = {
+			send(message) {
+				if (opened) return opened.send(message);
+				if (relay === "never") return void waiting.push(message.slice());
+				signaling.relay(id, lane, message);
+			},
+			receive: (fn) => box.listen(fn),
+			close() {},
+			closed,
+		};
+		lanes.set(lane, { channel, box, direct });
+	}
+
+	return {
+		id,
+		async channel(name) {
+			let merged = lanes.get(LANES[name])!;
+			if (relay === "always") return merged.channel;
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			let timeout = new Promise<undefined>((r) => {
+				timer = setTimeout(
+					() => r(undefined),
+					relay === "never" ? 2 ** 31 - 1 : patience,
+				);
+			});
+			await Promise.race([merged.direct, timeout]);
+			clearTimeout(timer);
+			return merged.channel;
+		},
+		async signal(data) {
+			if (!pc || typeof data !== "object" || data === null) return;
+			let conn = pc;
+			if ("description" in data && data.description) {
+				let description = data.description as RTCSessionDescriptionInit;
+				let collision =
+					description.type === "offer" &&
+					(makingOffer || conn.signalingState !== "stable");
+				ignoreOffer = !polite && collision;
+				if (ignoreOffer) return;
+				await conn.setRemoteDescription(description);
+				if (description.type === "offer") {
+					await conn.setLocalDescription();
+					signaling.send({
+						t: "signal",
+						to: id,
+						data: { description: conn.localDescription },
+					});
+				}
+			} else if ("candidate" in data && data.candidate) {
+				try {
+					await conn.addIceCandidate(data.candidate as RTCIceCandidateInit);
+				} catch (err) {
+					if (!ignoreOffer) throw err;
+				}
+			}
+		},
+		relay(lane, data) {
+			lanes.get(lane)?.box.push(data.slice());
+		},
+		close() {
+			pc?.close();
+			close();
+		},
+	};
+}

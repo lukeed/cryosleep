@@ -34,6 +34,22 @@
         "unkernel": "0.2.0-261127-3b71fa5",
       },
     },
+    "packages/bridge": {
+      "name": "@cryosleep/bridge",
+      "version": "0.0.0",
+      "dependencies": {
+        "@cryosleep/intercom": "workspace:*",
+        "@cryosleep/pod": "workspace:*",
+        "@cryosleep/shuttle": "workspace:*",
+      },
+      "devDependencies": {
+        "playwright": "1.65.1",
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+      "peerDependencies": {
+        "unkernel": "0.2.0-261127-3b71fa5",
+      },
+    },
     "packages/intercom": {
       "name": "@cryosleep/intercom",
       "version": "0.0.0",
@@ -95,6 +111,8 @@
     "@cryosleep/api": ["@cryosleep/api@workspace:apps/api"],
 
     "@cryosleep/blackbox": ["@cryosleep/blackbox@workspace:packages/blackbox"],
+
+    "@cryosleep/bridge": ["@cryosleep/bridge@workspace:packages/bridge"],
 
     "@cryosleep/intercom": ["@cryosleep/intercom@workspace:packages/intercom"],
 
@@ -377,6 +395,10 @@
     "path-to-regexp": ["path-to-regexp@6.3.0", "", {}, "sha512-Yhpw4T9C6hPpgPeA28us07OJeqZ5EzQTkbfwuhsUg0c237RomFoETJgmp2sa3F/41gfLE6G5cqcYwznmeEeOlQ=="],
 
     "pathe": ["pathe@2.0.3", "", {}, "sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w=="],
+
+    "playwright": ["playwright@1.65.1", "", { "dependencies": { "playwright-core": "1.65.1" }, "bin": { "playwright": "cli.js" } }, "sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw=="],
+
+    "playwright-core": ["playwright-core@1.65.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw=="],
 
     "semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 

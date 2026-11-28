@@ -1,0 +1,156 @@
+import * as pod from "@cryosleep/pod";
+
+import * as peer from "./peer";
+import * as signal from "./signal";
+
+import type { Peer } from "./peer";
+import type { Event, PeerInfo, Signaling } from "./signal";
+
+const API = "https://api.cryosleep.dev";
+const WEB = "https://cryosleep.dev";
+
+export type Options = {
+	/** @default "https://api.cryosleep.dev" */
+	api?: string;
+	/** @default "https://cryosleep.dev" */
+	web?: string;
+	name?: string;
+	/** A user access token; rooms can also be opened anonymously with `turnstile`. */
+	token?: string;
+	turnstile?: string;
+	relay?: peer.Options["relay"];
+	patience?: number;
+	fetch?: typeof fetch;
+	WebSocket?: typeof WebSocket;
+	RTCPeerConnection?: typeof RTCPeerConnection;
+};
+
+export type Room = {
+	you: string;
+	/** The room secret: also the key that encrypts pods moving between peers. */
+	secret: string;
+	link: string;
+	peers(): PeerInfo[];
+	host(): string | null;
+	watch(listener: (event: Event) => void): void;
+	peer(id: string): Peer;
+	claim(): void;
+	handoff(to: string): void;
+	close(): void;
+	readonly closed: Promise<number>;
+};
+
+async function hex(text: string): Promise<string> {
+	let digest = await crypto.subtle.digest(
+		"SHA-256",
+		new TextEncoder().encode(text),
+	);
+	return [...new Uint8Array(digest)]
+		.map((b) => b.toString(16).padStart(2, "0"))
+		.join("");
+}
+
+/**
+ * The secret in a room link, or `undefined` when it is not one.
+ * @example bridge.parse("https://cryosleep.dev/r#AGE-SECRET-KEY-1...")
+ */
+export function parse(link: string): string | undefined {
+	try {
+		var url = new URL(link);
+	} catch {
+		return;
+	}
+	let secret = decodeURIComponent(url.hash.slice(1));
+	return url.pathname === "/r" && pod.isKey(secret) ? secret : undefined;
+}
+
+/**
+ * Joins the room of `secret`.
+ * @example let room = await bridge.join(bridge.parse(location.href)!, { name: "bob" });
+ */
+export async function join(
+	secret: string,
+	options: Options = {},
+): Promise<Room> {
+	let { api = API, web = WEB } = options;
+	let proof = await hex(secret);
+	let id = await hex(proof);
+	let s: Signaling = await signal.connect(
+		`${api.replace(/^http/, "ws")}/api/rooms/${id}/ws`,
+		proof,
+		options.name ?? "guest",
+		options.WebSocket,
+	);
+	let peers = new Map<string, Peer>();
+	let listeners: ((e: Event) => void)[] = [];
+
+	let get = (pid: string): Peer => {
+		let existing = peers.get(pid);
+		if (existing) return existing;
+		let made = peer.connect(s, pid, {
+			ice: s.ice,
+			relay: options.relay,
+			patience: options.patience,
+			RTCPeerConnection: options.RTCPeerConnection,
+		});
+		peers.set(pid, made);
+		return made;
+	};
+
+	s.on((event) => {
+		if (event.t === "signal")
+			void get(event.from)
+				.signal(event.data)
+				.catch(() => {});
+		if (event.t === "left") {
+			peers.get(event.id)?.close();
+			peers.delete(event.id);
+		}
+		for (let fn of listeners) fn(event);
+	});
+	s.onRelay((from, lane, data) => get(from).relay(lane, data));
+
+	return {
+		you: s.you,
+		secret,
+		link: `${web}/r#${secret}`,
+		peers: () => [...s.peers.values()],
+		host: () => s.host,
+		watch: (fn) => listeners.push(fn),
+		peer: get,
+		claim: () => s.send({ t: "claim" }),
+		handoff: (to) => s.send({ t: "handoff", to }),
+		close() {
+			for (let p of peers.values()) p.close();
+			s.close();
+		},
+		closed: s.closed,
+	};
+}
+
+/**
+ * Opens a new room and joins it. Share `room.link` to invite others.
+ * @example let room = await bridge.create({ token, name: "alice" });
+ */
+export async function create(options: Options = {}): Promise<Room> {
+	let secret = await pod.key();
+	let id = await hex(await hex(secret));
+	let headers: Record<string, string> = { "content-type": "application/json" };
+	if (options.token) headers.authorization = `Bearer ${options.token}`;
+	if (options.turnstile) headers["cf-turnstile-response"] = options.turnstile;
+	let go = options.fetch ?? fetch;
+	let res = await go(`${options.api ?? API}/api/rooms`, {
+		method: "POST",
+		body: JSON.stringify({ id }),
+		headers,
+	});
+	if (!res.ok) {
+		let body: unknown = await res.json().catch(() => undefined);
+		let message =
+			typeof body === "object" && body !== null && "error" in body
+				? String(body.error)
+				: res.statusText;
+		throw new Error(`Cannot open a room: ${message} (${res.status})`);
+	}
+	return join(secret, options);
+}
