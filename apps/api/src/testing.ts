@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
 export const API = "https://api.cryosleep.dev";
+
 export const WEB = "https://cryosleep.dev";
 
 export type Outbound = (

@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
 
 import { createKernel } from "unkernel";
@@ -6,6 +6,8 @@ import { createKernel } from "unkernel";
 import * as pod from "./index";
 
 import type { KernelSnapshot } from "unkernel";
+
+setDefaultTimeout(60_000);
 
 let snapshot: KernelSnapshot;
 

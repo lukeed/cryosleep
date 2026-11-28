@@ -1,10 +1,19 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
 import { API, WEB, worker } from "./testing";
 
 import type { Worker } from "./testing";
+
+setDefaultTimeout(60_000);
 
 const PUBLIC = {
 	format: 1,

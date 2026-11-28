@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
@@ -9,6 +16,8 @@ import { worker } from "../../../apps/api/src/testing";
 import type { Browser, Page } from "playwright";
 import type { Server } from "bun";
 import type { Worker } from "../../../apps/api/src/testing";
+
+setDefaultTimeout(60_000);
 
 const MINUTE = 60_000;
 

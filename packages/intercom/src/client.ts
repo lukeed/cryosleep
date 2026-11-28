@@ -172,7 +172,10 @@ export function client(
 		for (let p of pending.splice(0)) p.reject(new Error("channel closed"));
 	});
 
-	let hello = () => channel.send(frame.encode(Kind.Hello, 0, { name: options.name ?? "guest" }));
+	let hello = () =>
+		channel.send(
+			frame.encode(Kind.Hello, 0, { name: options.name ?? "guest" }),
+		);
 	let again = setInterval(hello, 500);
 	void ready.then(() => clearInterval(again));
 	void channel.closed.then(() => clearInterval(again));

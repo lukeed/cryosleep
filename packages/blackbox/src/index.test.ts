@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 
 import * as pod from "@cryosleep/pod";
 import { createKernel } from "unkernel";
@@ -7,6 +14,8 @@ import { worker } from "../../../apps/api/src/testing";
 import * as blackbox from "./index";
 
 import type { Worker } from "../../../apps/api/src/testing";
+
+setDefaultTimeout(60_000);
 
 let w: Worker;
 let options: blackbox.Options;

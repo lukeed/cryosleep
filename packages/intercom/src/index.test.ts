@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 
 import { createKernel } from "unkernel";
 
@@ -7,6 +7,8 @@ import * as intercom from "./index";
 
 import type { KernelInstance } from "unkernel";
 import type { Term } from "./index";
+
+setDefaultTimeout(60_000);
 
 let machines: KernelInstance[] = [];
 

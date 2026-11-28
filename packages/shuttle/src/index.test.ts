@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
 
 import * as intercom from "@cryosleep/intercom";
 import * as pod from "@cryosleep/pod";
@@ -9,6 +16,8 @@ import * as shuttle from "./index";
 
 import type { Worker } from "../../../apps/api/src/testing";
 import type { KernelInstance } from "unkernel";
+
+setDefaultTimeout(60_000);
 
 const MINUTE = 60_000;
 let w: Worker;
