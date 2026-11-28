@@ -41,7 +41,7 @@ for (let name of names) {
 		...Object.keys(pkg.dependencies ?? {}),
 		...Object.keys(pkg.peerDependencies ?? {}),
 	];
-	let entries = ["src/index.ts", "src/bin.ts"]
+	let entries = ["src/index.ts", "src/bin.ts", "src/key.ts"]
 		.map((f) => join(dir, f))
 		.filter((f) => existsSync(f));
 	let result = await Bun.build({

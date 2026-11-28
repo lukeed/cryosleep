@@ -1,4 +1,4 @@
-import * as pod from "@cryosleep/pod";
+import { isKey } from "@cryosleep/pod/key";
 
 import type { Pod, Public } from "@cryosleep/pod";
 
@@ -165,6 +165,7 @@ export async function upload(
  * @example let { url } = await blackbox.share(p, { token });
  */
 export async function share(p: Pod, options: Options = {}): Promise<Shared> {
+	let pod = await import("@cryosleep/pod");
 	let sealed = await pod.seal(p);
 	let data = await new Response(sealed.stream).blob();
 	return upload(data, sealed.key, sealed.public, options);
@@ -182,7 +183,7 @@ export function parse(link: string): { id: string; key: string } | undefined {
 	}
 	let id = /^\/b\/([A-Za-z0-9_-]{22})$/.exec(url.pathname)?.[1];
 	let key = decodeURIComponent(url.hash.slice(1));
-	if (!id || !pod.isKey(key)) return;
+	if (!id || !isKey(key)) return;
 	return { id, key };
 }
 
@@ -218,6 +219,7 @@ export async function open(link: string, options: Options = {}): Promise<Pod> {
 			},
 		}),
 	);
+	let pod = await import("@cryosleep/pod");
 	return pod.open(counted, parsed.key);
 }
 

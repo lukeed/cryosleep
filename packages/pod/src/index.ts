@@ -2,11 +2,14 @@ import * as age from "age-encryption";
 import { decodeSnapshot, encodeSnapshot } from "unkernel";
 import meta from "unkernel/package.json" with { type: "json" };
 
+import { isKey } from "./key";
+
 import type { KernelSnapshot } from "unkernel";
+
+export { isKey } from "./key";
 
 export const FORMAT = 1;
 const MAGIC = new TextEncoder().encode("CRYOPOD1");
-const KEY = /^AGE-SECRET-KEY-1[0-9A-Z]{58}$/;
 
 export type Manifest = {
 	format: typeof FORMAT;
@@ -69,14 +72,6 @@ export type Options = {
  */
 export function key(): Promise<string> {
 	return age.generateIdentity();
-}
-
-/**
- * Whether `text` has the shape of a pod key.
- * @example pod.isKey(location.hash.slice(1))
- */
-export function isKey(text: string): boolean {
-	return KEY.test(text);
 }
 
 /**

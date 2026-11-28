@@ -1,4 +1,4 @@
-import * as pod from "@cryosleep/pod";
+import { isKey } from "@cryosleep/pod/key";
 
 import * as peer from "./peer";
 import * as signal from "./signal";
@@ -61,7 +61,7 @@ export function parse(link: string): string | undefined {
 		return;
 	}
 	let secret = decodeURIComponent(url.hash.slice(1));
-	return url.pathname === "/r" && pod.isKey(secret) ? secret : undefined;
+	return url.pathname === "/r" && isKey(secret) ? secret : undefined;
 }
 
 /**
@@ -133,6 +133,7 @@ export async function join(
  * @example let room = await bridge.create({ token, name: "alice" });
  */
 export async function create(options: Options = {}): Promise<Room> {
+	let pod = await import("@cryosleep/pod");
 	let secret = await pod.key();
 	let id = await hex(await hex(secret));
 	let headers: Record<string, string> = { "content-type": "application/json" };
