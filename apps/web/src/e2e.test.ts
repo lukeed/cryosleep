@@ -92,6 +92,68 @@ async function open(url: string): Promise<Page> {
 	return page;
 }
 
+function serveHost() {
+	return Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: () => new Response("hello from the host"),
+	});
+}
+
+/** A new browser page at `url`, signed in as ripley through the API's refresh cookie. */
+async function signedIn(url: string): Promise<Page> {
+	let res = await w.fetch("/auth/token", {
+		method: "POST",
+		body: JSON.stringify({ github_token: "gh" }),
+		headers: { "content-type": "application/json" },
+	});
+	let body: unknown = await res.json();
+	let refresh =
+		typeof body === "object" && body !== null && "refresh" in body
+			? String(body.refresh)
+			: "";
+	let context = await browser.newContext({
+		viewport: { width: 1280, height: 800 },
+	});
+	await context.addCookies([
+		{
+			name: "cryosleep_refresh",
+			value: refresh,
+			domain: "127.0.0.1",
+			path: "/auth",
+			httpOnly: true,
+			sameSite: "Strict",
+		},
+	]);
+	let page = await context.newPage();
+	page.on("pageerror", (e) => errors.push(e.message));
+	await page.goto(url);
+	await page.getByText("ripley").waitFor();
+	return page;
+}
+
+/** Waits until the terminal echoes what is typed: right after a thaw, the first keys can arrive before the session is attached. */
+async function ready(page: Page): Promise<void> {
+	for (let i = 1; i <= 10; i++) {
+		await type(page, `echo ready-$((${i}*7))\n`);
+		let ok = await page
+			.waitForFunction(
+				(n) =>
+					(document.querySelector(".xterm-rows")?.textContent ?? "").includes(
+						`ready-${n}`,
+					),
+				i * 7,
+				{ timeout: 2000 },
+			)
+			.then(
+				() => true,
+				() => false,
+			);
+		if (ok) return;
+	}
+	throw new Error("The terminal never echoed");
+}
+
 async function screen(page: Page, pattern: RegExp): Promise<void> {
 	try {
 		await page.waitForFunction(
@@ -229,40 +291,56 @@ describe("web", () => {
 	});
 
 	test("a signed-in machine reaches the network through the TCP worker", async () => {
-		let host = Bun.serve({
-			hostname: "127.0.0.1",
-			port: 0,
-			fetch: () => new Response("hello from the host"),
-		});
+		let host = serveHost();
 		try {
-			let res = await w.fetch("/auth/token", {
-				method: "POST",
-				body: JSON.stringify({ github_token: "gh" }),
-				headers: { "content-type": "application/json" },
-			});
-			let { refresh } = (await res.json()) as { refresh: string };
-			let context = await browser.newContext({
-				viewport: { width: 1280, height: 800 },
-			});
-			await context.addCookies([
-				{
-					name: "cryosleep_refresh",
-					value: refresh,
-					domain: "127.0.0.1",
-					path: "/auth",
-					httpOnly: true,
-					sameSite: "Strict",
-				},
-			]);
-			let page = await context.newPage();
-			page.on("pageerror", (e) => errors.push(e.message));
-			await page.goto(`${origin}/`);
-			await page.getByText("ripley").waitFor();
+			let page = await signedIn(`${origin}/`);
 			await page.getByRole("button", { name: "Try it now" }).click();
 			await page.waitForSelector(".xterm-rows");
 			await screen(page, /⇒/);
 			await type(page, `wget -qO- http://10.0.2.2:${host.port}/; echo\n`);
 			await screen(page, /hello from the host/);
+			expect(errors).toEqual([]);
+		} finally {
+			void host.stop(true);
+		}
+	});
+
+	test("an opened pod thaws with network off, shows what it tries, and goes online on request", async () => {
+		let host = serveHost();
+		try {
+			let a = await signedIn(`${origin}/`);
+			await a.getByRole("button", { name: "Try it now" }).click();
+			await screen(a, /⇒/);
+			await a.getByRole("button", { name: "Share" }).click();
+			await a.getByRole("button", { name: "Freeze a copy" }).click();
+			let field = a.getByLabel("Share link");
+			await field.waitFor({ timeout: 120_000 });
+			let link = await field.inputValue();
+
+			let b = await signedIn(link);
+			await expect(b.getByText("It thaws with network off.")).toBeDefined();
+			await b.getByRole("button", { name: "Thaw", exact: true }).click();
+			await screen(b, /⇒/);
+			await ready(b);
+			let toggle = b.getByRole("switch", { name: "Network" });
+			await toggle.waitFor();
+			expect(await toggle.getAttribute("aria-checked")).toBe("false");
+			await type(
+				b,
+				`wget -qO- http://10.0.2.2:${host.port}/; echo try-$((1+1))\n`,
+			);
+			await screen(b, /try-2/);
+			let drawer = b.getByRole("region", { name: "What this machine does" });
+			await drawer.getByText(`127.0.0.1:${host.port}`).waitFor();
+			await drawer.getByText("blocked", { exact: true }).first().waitFor();
+			expect(await b.locator(".xterm-rows").innerText()).not.toContain(
+				"hello from the host",
+			);
+
+			await toggle.click();
+			await type(b, `wget -qO- http://10.0.2.2:${host.port}/; echo\n`);
+			await screen(b, /hello from the host/);
+			await b.getByText("network on").waitFor();
 			expect(errors).toEqual([]);
 		} finally {
 			void host.stop(true);

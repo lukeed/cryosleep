@@ -4,12 +4,14 @@ import { createKernel, NetStack } from "unkernel";
 import image from "../distro.json";
 import * as auth from "./auth";
 import { DOH, KERNEL, TCP } from "./config";
+import * as activity from "./activity";
 import * as net from "./net";
 
 import type { Hosted } from "@cryosleep/bridge";
 import type { Client, Host } from "@cryosleep/intercom";
 import type { Manifest } from "@cryosleep/pod";
 import type { KernelInstance } from "unkernel";
+import type { Activity } from "./activity";
 
 export type Local = {
 	vm: Hosted;
@@ -30,35 +32,51 @@ export function distro(): Manifest.Distro {
 	};
 }
 
+/** A machine and what its network does, when it has one. */
+export type Booted = { vm: KernelInstance; activity: Activity | undefined };
+
 /**
- * A network for a machine booted now: TCP through the Wisp server when signed in, none when signed out. 10.0.2.2 reaches the server's own loopback, which only a local development server allows.
- * @example createKernel({ net: machine.network() })
+ * A network device whose traffic goes through the Wisp server, on or off as `allowed` says and switchable while the machine runs. Turning it off cuts open connections. 10.0.2.2 reaches the server's own loopback, which only a local development server allows.
+ * @example let { device, activity } = machine.network(false);
  */
-export function network(): NetStack | undefined {
-	if (!auth.user()) return;
-	return new NetStack({
-		backend: net.backend({ url: TCP, token: auth.token, doh: DOH }),
-		hostLoopback: true,
+export function network(allowed: boolean): {
+	device: NetStack;
+	activity: Activity;
+} {
+	let cut = () => {};
+	let log = activity.create(allowed, () => cut());
+	let backend = net.backend({
+		url: TCP,
+		token: auth.token,
+		doh: DOH,
+		allow: () => log.allowed(),
+		observe: (e) => log.record(e),
 	});
+	cut = () => backend.close?.();
+	return {
+		device: new NetStack({ backend, hostLoopback: true }),
+		activity: log,
+	};
 }
 
 /**
- * Boots Alpine in this tab, with a network when signed in.
- * @example let vm = await machine.boot(stage => setStatus(stage));
+ * Boots Alpine in this tab, with a network that is on when signed in. Signed out, it has none.
+ * @example let { vm, activity } = await machine.boot(stage => setStatus(stage));
  */
 export async function boot(
 	stage: (name: string) => void = () => {},
-): Promise<KernelInstance> {
+): Promise<Booted> {
+	let link = auth.user() ? network(true) : undefined;
 	stage("warming the kernel");
 	let vm = await createKernel({
 		kernel: KERNEL,
 		distro: image.path,
 		memoryMiB: 512,
-		net: network(),
+		net: link?.device,
 	});
 	stage("waking alpine");
 	await vm.exec("true");
-	return vm;
+	return { vm, activity: link?.activity };
 }
 
 /**

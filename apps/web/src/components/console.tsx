@@ -12,6 +12,8 @@ export function Console(props: {
 	client: Client;
 	actions?: JSX.Element;
 	status?: JSX.Element;
+	/** Shown under the terminals, such as the activity drawer. */
+	below?: JSX.Element;
 }) {
 	let [sessions, setSessions] = createSignal<Session[]>([]);
 	let [terms, setTerms] = createSignal<Term[]>([]);
@@ -85,6 +87,7 @@ export function Console(props: {
 					</p>
 				</Show>
 			</div>
+			{props.below}
 		</Tabs>
 	);
 }

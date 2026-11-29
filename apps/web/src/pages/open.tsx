@@ -16,16 +16,23 @@ import {
 	Switch,
 } from "solid-js";
 
+import * as auth from "../lib/auth";
 import { API, DISTROS, KERNEL } from "../lib/config";
 
 import type { Info } from "@cryosleep/blackbox";
-import type { Local } from "../lib/machine";
+import type { Booted, Local } from "../lib/machine";
 
 const Console = lazy(() => import("../components/console"), {
 	export: "Console",
 });
 const Actions = lazy(() => import("../components/actions"), {
 	export: "Actions",
+});
+const NetStatus = lazy(() => import("../components/activity"), {
+	export: "NetStatus",
+});
+const Drawer = lazy(() => import("../components/activity"), {
+	export: "Drawer",
 });
 
 function size(bytes: number): string {
@@ -39,7 +46,10 @@ export function Open() {
 	let [info, setInfo] = createSignal<Info | undefined>();
 	let [error, setError] = createSignal("");
 	let [progress, setProgress] = createSignal<number | null | undefined>();
-	let [local, setLocal] = createSignal<Local | undefined>();
+	let [live, setLive] = createSignal<
+		{ local: Local; booted: Booted } | undefined
+	>();
+	let [drawer, setDrawer] = createSignal(true);
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let parsed = blackbox.parse(location.href);
 
@@ -77,13 +87,18 @@ export function Open() {
 				);
 			setProgress(null);
 			let [machine, shuttle] = await tools;
+			let link =
+				p.snapshot.devices?.network !== undefined
+					? machine.network(false)
+					: undefined;
 			let vm = await shuttle.resume(p, {
 				kernel: await kernel,
 				distro: name ? `/distros/${name}.erofs` : undefined,
+				net: link?.device,
 			});
 			let l = await machine.attach(vm);
 			await l.host.adopt(p.manifest.sessions);
-			setLocal(l);
+			setLive({ local: l, booted: { vm, activity: link?.activity } });
 		} catch (err) {
 			setProgress(undefined);
 			setError(err instanceof Error ? err.message : String(err));
@@ -92,15 +107,34 @@ export function Open() {
 
 	return (
 		<Switch>
-			<Match when={local()}>
+			<Match when={live()}>
 				{(l) => (
 					<main class="shell machine-page">
 						<div class="panel">
 							<Loading>
 								<Console
-									client={l().client}
+									client={l().local.client}
+									status={
+										<NetStatus
+											activity={l().booted.activity}
+											open={drawer()}
+											onToggle={() => setDrawer(!drawer())}
+										/>
+									}
+									below={
+										<Show when={drawer()}>
+											<Drawer
+												activity={l().booted.activity}
+												vm={l().booted.vm}
+												signedIn={!!auth.user()}
+											/>
+										</Show>
+									}
 									actions={
-										<Actions local={l()} onMoved={(link) => setMoved(link)} />
+										<Actions
+											local={l().local}
+											onMoved={(link) => setMoved(link)}
+										/>
 									}
 								/>
 							</Loading>
@@ -139,6 +173,10 @@ export function Open() {
 								</dl>
 							)}
 						</Show>
+						<p class="consequence">
+							It thaws with network off. Once it runs, you see what it tries to
+							reach and choose.
+						</p>
 						<Show when={progress() !== undefined}>
 							<Progress class="progress" value={progress() ?? null}>
 								<ProgressLabel class="label">

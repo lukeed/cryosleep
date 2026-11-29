@@ -18,8 +18,14 @@ const Console = lazy(() => import("../components/console"), {
 const Actions = lazy(() => import("../components/actions"), {
 	export: "Actions",
 });
+const NetStatus = lazy(() => import("../components/activity"), {
+	export: "NetStatus",
+});
+const Drawer = lazy(() => import("../components/activity"), {
+	export: "Drawer",
+});
 
-import type { Local } from "../lib/machine";
+import type { Booted, Local } from "../lib/machine";
 
 const CREW = [
 	{
@@ -133,19 +139,20 @@ export function Landing() {
 		"frozen" | "thawing" | "running" | "moved" | "error"
 	>("frozen");
 	let [stage, setStage] = createSignal("frozen");
-	let [local, setLocal] = createSignal<Local | undefined>();
+	let [live, setLive] = createSignal<
+		{ local: Local; booted: Booted } | undefined
+	>();
+	let [drawer, setDrawer] = createSignal(false);
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let [error, setError] = createSignal("");
-	let [online, setOnline] = createSignal(false);
 
 	let thaw = async () => {
 		setState("thawing");
-		setOnline(!!auth.user());
 		try {
 			let machine = await import("../lib/machine");
-			let vm = await machine.boot((s) => setStage(s));
+			let booted = await machine.boot((s) => setStage(s));
 			setStage("crew awake");
-			setLocal(await machine.attach(vm));
+			setLive({ local: await machine.attach(booted.vm), booted });
 			setState("running");
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
@@ -195,21 +202,29 @@ export function Landing() {
 				</div>
 				<div class="capsule panel reveal" data-state={state()}>
 					<Switch>
-						<Match when={local()}>
+						<Match when={live()}>
 							{(l) => (
 								<Console
-									client={l().client}
+									client={l().local.client}
 									status={
-										<Show when={!online()}>
-											<span class="status offline">
-												<span class="led" />
-												no network
-											</span>
+										<NetStatus
+											activity={l().booted.activity}
+											open={drawer()}
+											onToggle={() => setDrawer(!drawer())}
+										/>
+									}
+									below={
+										<Show when={drawer()}>
+											<Drawer
+												activity={l().booted.activity}
+												vm={l().booted.vm}
+												signedIn={!!auth.user()}
+											/>
 										</Show>
 									}
 									actions={
 										<Actions
-											local={l()}
+											local={l().local}
 											onMoved={(link) => (setMoved(link), setState("moved"))}
 										/>
 									}
