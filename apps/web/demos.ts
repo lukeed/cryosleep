@@ -24,7 +24,8 @@ const PROMPT = /⇒/;
 
 /** A terminal session the script types into, and reads back. */
 type Session = {
-	type(line: string): Promise<void>;
+	/** Types `line`, then waits for `until` in what follows it: by default, the next prompt. */
+	run(line: string, until?: RegExp): Promise<void>;
 	wait(pattern: RegExp): Promise<void>;
 };
 
@@ -39,15 +40,21 @@ function session(pty: Pty): Session {
 			if (text.includes(ASKS_CURSOR)) void pty.write("\x1b[1;1R");
 		}
 	})().catch(() => {});
+	let mark = 0;
+	let wait = async (pattern: RegExp) => {
+		let deadline = Date.now() + 30_000;
+		while (!pattern.test(seen.slice(mark))) {
+			if (Date.now() > deadline)
+				throw new Error(`Never saw ${pattern}:\n${seen.slice(-800)}`);
+			await Bun.sleep(100);
+		}
+	};
 	return {
-		type: (line) => pty.write(`${line}\r`),
-		async wait(pattern) {
-			let deadline = Date.now() + 30_000;
-			while (!pattern.test(seen)) {
-				if (Date.now() > deadline)
-					throw new Error(`Never saw ${pattern}:\n${seen.slice(-800)}`);
-				await Bun.sleep(100);
-			}
+		wait,
+		async run(line, until = PROMPT) {
+			mark = seen.length;
+			await pty.write(`${line}\r`);
+			await wait(until);
 		},
 	};
 }
@@ -94,11 +101,11 @@ or uname -a.
 `,
 	});
 	let s = await shell(vm);
-	await s.type("clear; cat README");
-	await s.type(
+	await s.run("clear; cat README");
+	await s.run(
 		`n=0; while :; do n=$((n+1)); printf '\\r  counting: %d ' "$n"; sleep 1; done`,
+		/counting: 6 /,
 	);
-	await s.wait(/counting: 6 /);
 	return shuttle.suspend(vm, { title: "frozen mid-command", distro });
 }
 
@@ -127,10 +134,9 @@ fi
 `,
 	});
 	let s = await shell(vm);
-	await s.type("clear; cd checkout");
-	await s.type("cat BUG.md");
-	await s.type("sh test.sh");
-	await s.wait(/FAIL {2}expected 60, got 50/);
+	await s.run("clear; cd checkout");
+	await s.run("cat BUG.md");
+	await s.run("sh test.sh", /FAIL {2}expected 60, got 50[\s\S]*⇒/);
 	return shuttle.suspend(vm, { title: "bug: checkout total", distro });
 }
 
