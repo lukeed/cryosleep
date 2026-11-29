@@ -174,8 +174,9 @@ export function Open() {
 							)}
 						</Show>
 						<p class="consequence">
-							It thaws with network off. Once it runs, you see what it tries to
-							reach and choose.
+							A machine always thaws with network disabled.
+							<br />
+							You may enable network after thawing, if desired.
 						</p>
 						<Show when={progress() !== undefined}>
 							<Progress class="progress" value={progress() ?? null}>

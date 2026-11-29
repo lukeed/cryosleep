@@ -318,7 +318,9 @@ describe("web", () => {
 			let link = await field.inputValue();
 
 			let b = await signedIn(link);
-			await expect(b.getByText("It thaws with network off.")).toBeDefined();
+			await b
+				.getByText("A machine always thaws with network disabled.")
+				.waitFor();
 			await b.getByRole("button", { name: "Thaw", exact: true }).click();
 			await screen(b, /⇒/);
 			await ready(b);
