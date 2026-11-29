@@ -52,9 +52,11 @@
         "crowne": "0.4.0",
         "solid-js": "2.0.4",
         "unkernel": "0.2.0-261127-3b71fa5",
+        "uqr": "0.1.3",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "5.20261128.1",
+        "@cryosleep/preflight": "workspace:*",
         "babel-preset-solid": "2.0.0-rc.2",
         "miniflare": "5.20261127.0-beta",
         "playwright": "1.65.1",
@@ -729,6 +731,8 @@
     "unkernel": ["unkernel@0.2.0-261127-3b71fa5", "", { "bin": { "unkernel": "dist/cli.mjs" } }, "sha512-GoHaEnhdJkK9JNU2q8uy1VYjhdnZrolQxPPpQIPr4wQQzK0PjICIOkvwSBo/PuEj8J0r4ygMHTKFEvJKsTRi8A=="],
 
     "update-browserslist-db": ["update-browserslist-db@1.4.0", "", { "dependencies": { "escalade": "^3.2.0", "picocolors": "^1.1.1" }, "peerDependencies": { "browserslist": ">= 4.21.0" }, "bin": { "update-browserslist-db": "cli.js" } }, "sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w=="],
+
+    "uqr": ["uqr@0.1.3", "", {}, "sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA=="],
 
     "validate-html-nesting": ["validate-html-nesting@1.2.4", "", {}, "sha512-doQi7e8EJ2OWneSG1aZpJluS6A49aZM0+EICXWKm1i6WvqTLmq0tpUcImc4KTWG50mORO0C4YDBtOCSYvElftw=="],
 

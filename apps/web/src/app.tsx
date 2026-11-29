@@ -13,8 +13,9 @@ import { Landing } from "./pages/landing";
 
 const Open = lazy(() => import("./pages/open"), { export: "Open" });
 const Room = lazy(() => import("./pages/room"), { export: "Room" });
+const Crew = lazy(() => import("./pages/crew"), { export: "Crew" });
 
-/** Routes by path: /b/<id> opens a shared machine, /r joins a room, anything else is the front page. */
+/** Routes by path: /b/<id> opens a shared machine, /d/<name> a demo, /r joins a room, /crew seats two people at one machine, anything else is the front page. */
 export function App() {
 	let path = location.pathname;
 	return (
@@ -22,8 +23,11 @@ export function App() {
 			<Topbar />
 			<Loading fallback={<main class="shell center" />}>
 				<Switch fallback={<Landing />}>
-					<Match when={path.startsWith("/b/")}>
+					<Match when={path.startsWith("/b/") || path.startsWith("/d/")}>
 						<Open />
+					</Match>
+					<Match when={path === "/crew"}>
+						<Crew />
 					</Match>
 					<Match when={path === "/r"}>
 						<Room />

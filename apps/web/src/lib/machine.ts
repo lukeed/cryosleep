@@ -1,16 +1,17 @@
 import * as intercom from "@cryosleep/intercom";
+import * as shuttle from "@cryosleep/shuttle";
 import { createKernel, NetStack } from "unkernel";
 
 import image from "../distro.json";
 import * as auth from "./auth";
-import { DOH, KERNEL, TCP } from "./config";
+import { DISTROS, DOH, KERNEL, TCP } from "./config";
 import * as activity from "./activity";
 import * as net from "./net";
 
 import type { Hosted } from "@cryosleep/bridge";
 import type { Client, Host } from "@cryosleep/intercom";
-import type { Manifest } from "@cryosleep/pod";
-import type { KernelInstance } from "unkernel";
+import type { Manifest, Pod } from "@cryosleep/pod";
+import type { KernelInstance, NetDevice } from "unkernel";
 import type { Activity } from "./activity";
 
 export type Local = {
@@ -102,6 +103,25 @@ export async function boot(
 	stage("waking alpine");
 	await vm.exec("sh", ["-c", "cat > ~/README"], { input: README });
 	return { vm, activity: link?.activity };
+}
+
+/**
+ * Resumes a pod in this tab, reading its distro from this site: a pod never fetches the URL it recorded. Pass `kernel` to compile it while the pod downloads.
+ * @example let vm = await machine.resume(p);
+ */
+export async function resume(
+	p: Pod,
+	options: { net?: NetDevice; kernel?: Promise<WebAssembly.Module> } = {},
+): Promise<KernelInstance> {
+	let name = p.manifest.distro?.name;
+	if (name !== undefined && !DISTROS.some((d) => d === name))
+		throw new Error(`This machine runs ${name}, which this site cannot thaw.`);
+	return shuttle.resume(p, {
+		kernel: await (options.kernel ??
+			WebAssembly.compileStreaming(fetch(KERNEL))),
+		distro: name ? `/distros/${name}.erofs` : undefined,
+		net: options.net,
+	});
 }
 
 /**

@@ -18,10 +18,12 @@ import {
 
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
+import * as demos from "../lib/demos";
 import * as leave from "../lib/leave";
-import { API, DISTROS, KERNEL } from "../lib/config";
+import { API, KERNEL } from "../lib/config";
 
-import type { Info } from "@cryosleep/blackbox";
+import type { Info, Options } from "@cryosleep/blackbox";
+import type { Pod } from "@cryosleep/pod";
 import type { Booted, Local } from "../lib/machine";
 
 const Console = lazy(() => import("../components/console"), {
@@ -43,8 +45,40 @@ function size(bytes: number): string {
 		: `${Math.ceil(bytes / 1024)} KiB`;
 }
 
-/** /b/<id>#key: a frozen machine someone shared. Shows what it is, then thaws it. */
+/** What the page shows before a thaw, and where the pod comes from. */
+type Source = {
+	label: string;
+	heading: string;
+	body: string;
+	/** The analytics `from` of a thaw. */
+	from: string;
+	load(progress: Options["progress"]): Promise<Pod>;
+};
+
+/** A demo the site serves itself, at /d/<name>. */
+function demo(d: demos.Demo & demos.Page, name: string): Source {
+	return {
+		label: d.label,
+		heading: d.heading,
+		body: d.body,
+		from: `demo:${name}`,
+		load: (progress) => blackbox.load(`/demos/${d.file}`, d.key, { progress }),
+	};
+}
+
+/** A pod someone shared, at /b/<id>#key. */
+const LINK: Source = {
+	label: "blackbox · frozen machine",
+	heading: "Someone sent you a machine",
+	body: "It thaws in this tab exactly as it was frozen: files, running programs and terminals. Nothing is installed on your computer.",
+	from: "link",
+	load: (progress) => blackbox.open(location.href, { api: API, progress }),
+};
+
+/** /b/<id>#key, a frozen machine someone shared, or /d/<name>, a demo. Shows what it is, then thaws it. */
 export function Open() {
+	let found = demos.find(location.pathname);
+	let source = found ? demo(found, location.pathname.slice(3)) : LINK;
 	let [info, setInfo] = createSignal<Info | undefined>();
 	let [error, setError] = createSignal("");
 	let [progress, setProgress] = createSignal<number | null | undefined>();
@@ -57,6 +91,11 @@ export function Open() {
 	let parsed = blackbox.parse(location.href);
 
 	onSettled(() => {
+		if (found) return;
+		if (location.pathname.startsWith("/d/"))
+			return void setError(
+				"There is no demo by that name. The front page lists them all.",
+			);
 		if (!parsed)
 			return void setError(
 				"This link is missing its key. Ask for the whole link, including the part after #.",
@@ -74,34 +113,23 @@ export function Open() {
 		setError("");
 		try {
 			let kernel = WebAssembly.compileStreaming(fetch(KERNEL));
-			let tools = Promise.all([
-				import("../lib/machine"),
-				import("@cryosleep/shuttle"),
-			]);
-			let p = await blackbox.open(location.href, {
-				api: API,
-				progress: (got, total) =>
-					setProgress(total ? Math.round((got / total) * 100) : null),
-			});
-			let name = p.manifest.distro?.name;
-			if (name !== undefined && !DISTROS.some((d) => d === name))
-				throw new Error(
-					`This machine runs ${name}, which this site cannot thaw.`,
-				);
+			let tools = import("../lib/machine");
+			let p = await source.load((got, total) =>
+				setProgress(total ? Math.round((got / total) * 100) : null),
+			);
 			setProgress(null);
-			let [machine, shuttle] = await tools;
+			let machine = await tools;
 			let link =
 				p.snapshot.devices?.network !== undefined
 					? machine.network(false)
 					: undefined;
-			let vm = await shuttle.resume(p, {
-				kernel: await kernel,
-				distro: name ? `/distros/${name}.erofs` : undefined,
-				net: link?.device,
-			});
+			let vm = await machine.resume(p, { kernel, net: link?.device });
 			let l = await machine.attach(vm);
 			await l.host.adopt(p.manifest.sessions);
-			analytics.track("thaw", { from: "link", distro: name ?? "base" });
+			analytics.track("thaw", {
+				from: source.from,
+				distro: p.manifest.distro?.name ?? "base",
+			});
 			setLive({ local: l, booted: { vm, activity: link?.activity } });
 			release = leave.hold();
 		} catch (err) {
@@ -161,12 +189,21 @@ export function Open() {
 			<Match when={true}>
 				<main class="shell center">
 					<section class="card panel">
-						<span class="label">blackbox · frozen machine</span>
-						<h2>Someone sent you a machine</h2>
-						<p>
-							It thaws in this tab exactly as it was frozen: files, running
-							programs and terminals. Nothing is installed on your computer.
-						</p>
+						<span class="label">{source.label}</span>
+						<h2>{source.heading}</h2>
+						<p>{source.body}</p>
+						<Show when={found}>
+							{(d) => (
+								<dl>
+									<dt>distro</dt>
+									<dd>{d().distro}</dd>
+									<dt>memory</dt>
+									<dd>{d().memory} MiB</dd>
+									<dt>pod size</dt>
+									<dd>{size(d().size)}</dd>
+								</dl>
+							)}
+						</Show>
 						<Show when={info()}>
 							{(i) => (
 								<dl>
@@ -204,7 +241,7 @@ export function Open() {
 						<div class="row start">
 							<Button
 								class="button primary"
-								disabled={!info() || progress() !== undefined}
+								disabled={(!found && !info()) || progress() !== undefined}
 								onClick={thaw}
 							>
 								Thaw

@@ -13,6 +13,7 @@ import {
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as leave from "../lib/leave";
+import { Qr } from "../components/qr";
 
 const Console = lazy(() => import("../components/console"), {
 	export: "Console",
@@ -29,36 +30,43 @@ const Drawer = lazy(() => import("../components/activity"), {
 
 import type { Booted, Local } from "../lib/machine";
 
+/** The packages behind the site. Each card opens a working demo of its package. */
 const CREW = [
 	{
 		name: "pod",
-		state: "frozen",
 		text: "A running machine as one encrypted file: memory, processes and terminals, sealed in your browser.",
+		href: "/d/pod",
+		try: "Thaw a machine frozen mid-command",
 	},
 	{
 		name: "blackbox",
-		state: "frozen",
 		text: "Send a bug as a link, not as steps. Whoever opens it gets the machine exactly as you left it.",
+		href: "/d/blackbox",
+		try: "Open a bug someone sent",
 	},
 	{
 		name: "shuttle",
-		state: "thawing",
 		text: "Start on your laptop, continue on your phone. The machine moves, mid-command.",
+		href: "/?try=move",
+		try: "Move a machine to your phone",
 	},
 	{
 		name: "bridge",
-		state: "running",
 		text: "One machine, many people at the keyboard. Peer to peer, with the host role passed hand to hand.",
+		href: "/crew",
+		try: "Hand a machine to a second seat",
 	},
 	{
 		name: "intercom",
-		state: "running",
 		text: "Every terminal shared live: late joiners see the scrollback, and the size fits the smallest screen.",
+		href: "/crew",
+		try: "Share terminals between two seats",
 	},
 	{
 		name: "preflight",
-		state: "frozen",
 		text: "Every pull request gets a machine with the branch already built. Reviewers run it instead of reading it.",
+		href: "/d/preflight",
+		try: "Open the machine a pull request got",
 	},
 ];
 
@@ -149,13 +157,21 @@ export function Landing() {
 	let capsule!: HTMLDivElement;
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let [error, setError] = createSignal("");
+	let moving = new URLSearchParams(location.search).get("try") === "move";
+
+	onSettled(() => {
+		if (moving) void thaw();
+	});
 
 	let thaw = async () => {
 		setState("thawing");
 		try {
 			let machine = await import("../lib/machine");
 			let booted = await machine.boot((s) => setStage(s));
-			analytics.track("thaw", { from: "landing", network: !!booted.activity });
+			analytics.track("thaw", {
+				from: moving ? "demo:shuttle" : "landing",
+				network: !!booted.activity,
+			});
 			setStage("crew awake");
 			setLive({ local: await machine.attach(booted.vm), booted });
 			release = leave.hold();
@@ -234,6 +250,7 @@ export function Landing() {
 									actions={
 										<Actions
 											local={l().local}
+											move={moving}
 											onMoved={(link) => {
 												release();
 												setMoved(link);
@@ -250,8 +267,21 @@ export function Landing() {
 							<Glints />
 						</Show>
 						<div class="pod-card">
-							<img class="pod" src={`/brand/${POD[state()]}.svg`} alt="" />
-							<span class="label">pod 01 · alpine 3.24 · 512 MiB</span>
+							<Show
+								when={moved()}
+								fallback={
+									<img class="pod" src={`/brand/${POD[state()]}.svg`} alt="" />
+								}
+							>
+								{(link) => (
+									<Qr text={link()} label="The moved machine's link" />
+								)}
+							</Show>
+							<span class="label">
+								{moved()
+									? "scan it to thaw on your phone"
+									: "pod 01 · alpine 3.24 · 512 MiB"}
+							</span>
 							<span class="status">
 								<span
 									class="led"
@@ -285,20 +315,22 @@ export function Landing() {
 				<h2>Crew manifest</h2>
 				<span class="label">6 aboard</span>
 			</div>
+			<p class="section-lead">
+				This site runs on six packages, each with one job. Open a card to try
+				one.
+			</p>
 			<section class="manifest">
 				<For each={CREW}>
 					{(c) => (
-						<article>
+						<a class="crew-card" href={c.href}>
 							<span class="label">@cryosleep/{c.name}</span>
-							<h3>
-								{c.name}
-								<span class="state">
-									<span class="led" data-state={c.state} />
-									{c.state}
-								</span>
-							</h3>
+							<h3>{c.name}</h3>
 							<p>{c.text}</p>
-						</article>
+							<span class="try">
+								{c.try}
+								<span aria-hidden="true"> →</span>
+							</span>
+						</a>
 					)}
 				</For>
 			</section>

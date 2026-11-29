@@ -6,17 +6,23 @@ import {
 	setDefaultTimeout,
 	test,
 } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as pod from "@cryosleep/pod";
+import * as shuttle from "@cryosleep/shuttle";
 import { chromium } from "playwright";
+import { createKernel } from "unkernel";
 import { build, createServer, preview } from "vite";
 
 import { worker } from "../../api/src/testing";
 import * as tcp from "../../tcp/src/testing";
 
-import type { Browser, Page } from "playwright";
+import image from "./distro.json";
+import { DEMOS } from "./lib/demos";
+
+import type { Browser, Locator, Page } from "playwright";
 import type { PreviewServer, ViteDevServer } from "vite";
 import type { Worker } from "../../api/src/testing";
 import type { Worker as Tcp } from "../../tcp/src/testing";
@@ -178,6 +184,49 @@ async function screen(page: Page, pattern: RegExp): Promise<void> {
 async function type(page: Page, text: string): Promise<void> {
 	await page.locator(".xterm").first().click();
 	await page.keyboard.type(text);
+}
+
+/** Waits for `pattern` in one seat's terminal on the crew page. */
+async function seen(seat: Locator, pattern: RegExp): Promise<void> {
+	await seat
+		.locator(".xterm-rows")
+		.filter({ hasText: pattern })
+		.waitFor({ timeout: 60_000 });
+}
+
+async function typeIn(seat: Locator, text: string): Promise<void> {
+	await seat.locator(".xterm").click();
+	await seat.page().keyboard.type(text);
+}
+
+/** A demo pod like `bun run demos` makes, sealed with the key the site ships for `name`. */
+async function demo(name: string, line: string): Promise<Uint8Array> {
+	let vm = await createKernel({
+		distro: `${origin}${image.path}`,
+		memoryMiB: 256,
+	});
+	await vm.exec("true");
+	let pty = await vm.spawn(undefined, [], {
+		detachable: true,
+		cols: 80,
+		rows: 24,
+	});
+	let reader = pty.output.getReader();
+	void (async () => {
+		while (!(await reader.read()).done);
+	})();
+	await pty.write(`echo ${line}\r`);
+	await Bun.sleep(500);
+	let p = await shuttle.suspend(vm, {
+		distro: {
+			name: image.name,
+			url: `https://cryosleep.dev${image.path}`,
+			sha256: image.sha256,
+			size: image.size,
+		},
+	});
+	let sealed = await pod.seal(p, DEMOS[name]!.key);
+	return new Uint8Array(await new Response(sealed.stream).arrayBuffer());
 }
 
 describe("web", () => {
@@ -352,6 +401,80 @@ describe("web", () => {
 		} finally {
 			void host.stop(true);
 		}
+	});
+
+	test("each crew card opens a demo, and a demo link thaws its machine", async () => {
+		let bytes = await demo("blackbox", "demo-$((40+2))");
+		let page = await open(`${origin}/`);
+		let cards = page.locator(".crew-card");
+		expect(await cards.count()).toBe(6);
+		expect(
+			await cards.evaluateAll((els) => els.map((e) => e.getAttribute("href"))),
+		).toEqual([
+			"/d/pod",
+			"/d/blackbox",
+			"/?try=move",
+			"/crew",
+			"/crew",
+			"/d/preflight",
+		]);
+
+		await page.route(`**/demos/${DEMOS.blackbox!.file}`, (route) =>
+			route.fulfill({ body: Buffer.from(bytes) }),
+		);
+		await page.goto(`${origin}/d/blackbox`);
+		await page
+			.getByRole("heading", { name: "A bug, sent as a link" })
+			.waitFor();
+		await page.getByRole("button", { name: "Thaw", exact: true }).click();
+		await screen(page, /demo-42/);
+		await ready(page);
+
+		await page.goto(`${origin}/d/nope`);
+		await page.getByText("There is no demo by that name.").waitFor();
+		expect(errors).toEqual([]);
+	});
+
+	test("two seats share one machine through a crew room, and hand it over", async () => {
+		let page = await signedIn(`${origin}/crew`);
+		let one = page.getByRole("region", { name: "Seat 1" });
+		let two = page.getByRole("region", { name: "Seat 2" });
+		await one.getByRole("button", { name: "Start the machine" }).click();
+		await seen(one, /⇒/);
+		await typeIn(one, "echo before-$((2*2))\n");
+		await seen(one, /before-4/);
+
+		await two.getByRole("button", { name: "Bring seat 2 aboard" }).click();
+		await seen(two, /before-4/);
+		await typeIn(two, "echo from-seat-$((1+1))\n");
+		await seen(one, /from-seat-2/);
+
+		await one.getByRole("button", { name: "Hand over" }).click();
+		await two
+			.getByRole("button", { name: "Hand over" })
+			.waitFor({ timeout: 60_000 });
+		await seen(one, /⇒/);
+		await typeIn(one, "echo after-$((3*3))\n");
+		await seen(two, /after-9/);
+		expect(errors).toEqual([]);
+	});
+
+	test("the shuttle card boots a machine, asks to move it, and shows the link as a QR code", async () => {
+		let page = await signedIn(`${origin}/?try=move`);
+		await page
+			.getByRole("alertdialog", { name: "Move this machine?" })
+			.waitFor({ timeout: 60_000 });
+		await page.getByRole("button", { name: "Stop and move" }).click();
+		let qr = page.getByRole("img", { name: "The moved machine's link" });
+		await qr.waitFor({ timeout: 120_000 });
+		expect(await qr.locator("svg").count()).toBe(1);
+		let link = await page
+			.getByRole("link", { name: "Open where it landed" })
+			.getAttribute("href");
+		expect(link).toMatch(
+			new RegExp(`^${origin}/b/[\\w-]{22}#AGE-SECRET-KEY-1`),
+		);
+		expect(errors).toEqual([]);
 	});
 
 	test("explains a link without its key", async () => {

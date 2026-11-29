@@ -34,8 +34,8 @@ import { asking } from "../lib/agent";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import { API } from "../lib/config";
+import { credentials } from "../lib/credentials";
 import * as machine from "../lib/machine";
-import * as turnstile from "../lib/turnstile";
 
 import type { Local } from "../lib/machine";
 
@@ -44,8 +44,6 @@ type Flow =
 	| { stage: "working"; label: string; progress: number | null }
 	| { stage: "done"; link: string; expires?: string }
 	| { stage: "failed"; message: string };
-
-type Credentials = { token: string } | { turnstile: string };
 
 const IDLE: Flow = { stage: "idle" };
 
@@ -135,6 +133,8 @@ function Slot(props: {
 /** Share, invite and move for a machine running in this tab. */
 export function Actions(props: {
 	local: Local;
+	/** Opens with the Move question already asked. */
+	move?: boolean;
 	onMoved: (link: string) => void;
 	onRoom?: (room: bridge.Room, hosting: bridge.Hosting) => void;
 }) {
@@ -157,15 +157,10 @@ export function Actions(props: {
 			set(open);
 		};
 
-	let credentials = async (): Promise<Credentials> => {
-		let token = await auth.token();
-		return token ? { token } : { turnstile: await turnstile.challenge(check) };
-	};
-
 	let freeze = async () => {
 		try {
 			setShare({ stage: "working", label: "Checking", progress: null });
-			let creds = await credentials();
+			let creds = await credentials(check);
 			setShare({ stage: "working", label: "Freezing", progress: null });
 			let p = await shuttle.suspend(props.local.vm, {
 				keep: true,
@@ -195,7 +190,7 @@ export function Actions(props: {
 	let crew = async () => {
 		try {
 			setInvite({ stage: "working", label: "Opening", progress: null });
-			let creds = await credentials();
+			let creds = await credentials(check);
 			let opened = await bridge.create({
 				api: API,
 				web: location.origin,
@@ -215,7 +210,7 @@ export function Actions(props: {
 	let move = async () => {
 		try {
 			setMoving({ stage: "working", label: "Checking", progress: null });
-			let creds = await credentials();
+			let creds = await credentials(check);
 			setMoving({ stage: "working", label: "Freezing", progress: null });
 			let sent = await shuttle.send(props.local.vm, {
 				distro: machine.distro(),
@@ -297,6 +292,7 @@ export function Actions(props: {
 					</PopoverContent>
 				</Popover>
 				<AlertDialog
+					defaultOpen={props.move}
 					onOpenChange={(open, details) =>
 						!open && details.returnValue === "confirm" && void move()
 					}

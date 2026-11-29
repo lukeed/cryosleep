@@ -443,6 +443,18 @@ a:hover {
 	text-align: center;
 }
 
+.frost .qr {
+	width: 192px;
+	height: 192px;
+	margin-bottom: 14px;
+}
+
+.frost .qr svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
 .frost .pod {
 	width: 192px;
 	height: 192px;
@@ -458,21 +470,30 @@ a:hover {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 1px;
-	margin: 40px 0 80px;
+	margin: 28px 0 80px;
 	border: 1px solid var(--line);
 	background: var(--line);
 }
 
-.manifest article {
-	padding: 26px 24px 28px;
+.crew-card {
+	display: grid;
+	grid-template-rows: auto auto 1fr auto;
+	padding: 26px 24px 24px;
 	background: var(--hull-2);
+	color: inherit;
+	text-decoration: none;
+	transition: background var(--t-hover) ease-out;
+}
+
+.crew-card:hover {
+	background: var(--hull-3);
+}
+
+.crew-card:focus-visible {
+	outline-offset: -3px;
 }
 
 .manifest h3 {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 10px;
 	margin: 12px 0 8px;
 	font: 600 20px/1.1 var(--display);
 	color: var(--ice);
@@ -482,6 +503,23 @@ a:hover {
 	margin: 0;
 	color: var(--muted);
 	font-size: 14px;
+}
+
+.crew-card .try {
+	margin-top: 18px;
+	font: 500 12px/1.4 var(--mono);
+	letter-spacing: 0.06em;
+	color: var(--frost);
+}
+
+.crew-card:hover .try {
+	color: var(--ice);
+}
+
+.section-lead {
+	margin: 14px 0 0;
+	max-width: 560px;
+	color: var(--muted);
 }
 
 .section-head {
@@ -1291,6 +1329,58 @@ footer {
 	margin: 18px 0 20px;
 }
 
+.crew-page {
+	padding-top: 40px;
+	padding-bottom: 60px;
+}
+
+.crew-head {
+	max-width: 640px;
+	margin-bottom: 28px;
+}
+
+.crew-head h2 {
+	margin: 12px 0 8px;
+	font: 600 30px/1.1 var(--display);
+	color: var(--ice);
+}
+
+.crew-head p {
+	margin: 0;
+	color: var(--muted);
+}
+
+.seats {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	gap: 20px;
+}
+
+.seat {
+	position: relative;
+	height: 480px;
+	overflow: hidden;
+}
+
+.seat .status {
+	white-space: nowrap;
+}
+
+.seat-empty {
+	display: grid;
+	align-content: center;
+	justify-items: start;
+	gap: 14px;
+	height: 100%;
+	padding: 0 32px;
+}
+
+.seat-empty p {
+	max-width: 360px;
+	margin: 0;
+	color: var(--muted);
+}
+
 @media (max-width: 640px) {
 	.shell {
 		padding: 0 16px;
@@ -1320,6 +1410,7 @@ footer {
 		width: calc(100% + 12px);
 		margin: 0 -6px;
 		justify-content: space-between;
+		min-height: 44px;
 		border-top: 1px solid var(--line);
 		padding: 4px 8px;
 	}
@@ -1342,6 +1433,14 @@ footer {
 
 	.manifest {
 		grid-template-columns: 1fr;
+	}
+
+	.seats {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.seat {
+		height: 400px;
 	}
 
 	.capsule {

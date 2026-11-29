@@ -16,7 +16,7 @@ import {
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as leave from "../lib/leave";
-import { API, KERNEL } from "../lib/config";
+import { API } from "../lib/config";
 
 import type { Hosting, PeerInfo, Room as Crew } from "@cryosleep/bridge";
 import type { Client } from "@cryosleep/intercom";
@@ -66,9 +66,8 @@ export function Room() {
 		if (!secret) return;
 		setStatus("docking");
 		try {
-			let [bridge, shuttle, machine] = await Promise.all([
+			let [bridge, machine] = await Promise.all([
 				import("@cryosleep/bridge"),
-				import("@cryosleep/shuttle"),
 				import("../lib/machine"),
 			]);
 			let r = await bridge.join(secret, {
@@ -81,10 +80,7 @@ export function Room() {
 			setPeers(r.peers());
 			r.watch(() => setPeers(r.peers()));
 			bridge.follow(r, {
-				resume: async (p) =>
-					shuttle.resume(p, {
-						kernel: await WebAssembly.compileStreaming(fetch(KERNEL)),
-					}),
+				resume: (p) => machine.resume(p),
 				progress: (got, total) =>
 					setStatus(
 						`receiving the machine ${total ? Math.round((got / total) * 100) : 0}%`,

@@ -21,7 +21,17 @@ Done when every command exits 0. Run each one on its own, or with `set -o pipefa
 
 ## unkernel
 
-Pinned to an exact version everywhere: it publishes daily, and a pod restores only on the kernel build that made it. To upgrade, change every pin together, then run Verify.
+Pinned to an exact version everywhere: it publishes daily, and a pod restores only on the kernel build that made it. To upgrade:
+
+1. Change every pin together.
+2. Rebuild the demo pods (see Demos) and upload them.
+3. Run Verify. Done when it passes: `src/lib/demos.test.ts` fails while a demo still carries the old pin.
+
+A pod also restores only where its distro image comes from the same kind of source it froze with: a pod frozen from a local file refuses the same image over HTTP. Anything that freezes a pod for the browser (preflight, the demos) boots from `https://cryosleep.dev/distros/<name>.erofs`.
+
+## Demos
+
+Each crew manifest card on the front page opens a demo: `/d/pod`, `/d/blackbox` and `/d/preflight` thaw a demo pod, `/?try=move` boots a machine with Move asked, and `/crew` seats two people at one machine. `bun run --cwd apps/web demos` freezes the demo pods (preflight's from `apps/web/demos/starboard`) into `apps/web/.demos/` and writes `apps/web/src/demos.json`, which ships each pod's file name and key: demos are public. Commit `demos.json`, then upload each pod with the commands it prints (`bunx wrangler r2 object put cryosleep-distros/demos/<file> …`) before the deploy. The web worker serves `/demos/*` from R2; `vite` serves them from `.demos/`, but a pod frozen against cryosleep.dev thaws only there.
 
 ## Solid 2
 
@@ -57,4 +67,4 @@ Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, no
 
 Sign-in uses the GitHub App "cryosleep.dev" (https://github.com/apps/cryosleep-dev, owned by lukeed; "cryosleep" is a GitHub account's name). Its client id and app id are in `apps/api/wrangler.jsonc`; the API holds `GITHUB_CLIENT_SECRET`, `GITHUB_APP_KEY` (its private key) and `GITHUB_WEBHOOK_SECRET` as secrets. It asks for metadata and contents read, pull requests and checks write, and the `pull_request` event; its webhook (`https://api.cryosleep.dev/github/webhook`) is off until that endpoint exists. Device flow, the logo (`apps/web/public/brand/app-icon.png`) and the badge color are set in the app's settings page: GitHub has no API for them. A lost private key is replaced by generating a new one there.
 
-The web worker serves `/distros/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs both images from its release uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<name>.erofs --file <path> --remote`, for `alpine` and `debian`.
+The web worker serves `/distros/*` and `/demos/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs both images from its release uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<name>.erofs --file <path> --remote`, for `alpine` and `debian`.

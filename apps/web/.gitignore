@@ -1,3 +1,4 @@
 public/distros
 src/distro.json
 public/unkernel.wasm
+.demos
