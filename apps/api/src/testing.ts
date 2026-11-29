@@ -7,6 +7,9 @@ export const API = "https://api.cryosleep.dev";
 
 export const WEB = "https://cryosleep.dev";
 
+/** The HMAC key the test workers sign and check tokens with. */
+export const TOKEN_SECRET = "test-token-secret-0123456789abcdef";
+
 export type Outbound = (
 	request: Request,
 ) => Response | undefined | Promise<Response | undefined>;
@@ -62,7 +65,7 @@ export async function worker(
 				API_ORIGIN: API,
 				GITHUB_CLIENT_ID: "client-id",
 				GITHUB_CLIENT_SECRET: "client-secret",
-				TOKEN_SECRET: "test-token-secret-0123456789abcdef",
+				TOKEN_SECRET,
 				TURNSTILE_SECRET: "turnstile-secret",
 				LOCAL_DEV: "1",
 				...env,

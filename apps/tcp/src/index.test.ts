@@ -6,28 +6,24 @@ import {
 	setDefaultTimeout,
 	test,
 } from "bun:test";
-import { readFile } from "node:fs/promises";
 import * as net from "node:net";
-import { join } from "node:path";
 
 import * as wisp from "@cryosleep/wisp";
-import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 
 import * as auth from "../../api/src/auth";
 import * as limits from "../../api/src/limits";
+import { API, TOKEN_SECRET } from "../../api/src/testing";
+import { worker } from "./testing";
+
+import type { Worker } from "./testing";
 
 setDefaultTimeout(60_000);
 
-const KEYS = {
-	TOKEN_SECRET: "test-token-secret-0123456789abcdef",
-	API_ORIGIN: "https://api.cryosleep.dev",
-};
-const WEB = "https://cryosleep.dev";
+const KEYS = { TOKEN_SECRET, API_ORIGIN: API };
 
 let echo: net.Server;
 let port = 0;
-let script = "";
-let workers: Miniflare[] = [];
+let workers: Worker[] = [];
 
 beforeAll(async () => {
 	echo = net.createServer((s) => s.pipe(s));
@@ -35,60 +31,24 @@ beforeAll(async () => {
 	let at = echo.address();
 	if (!at || typeof at === "string") throw new Error("no port");
 	port = at.port;
-	let built = await Bun.build({
-		entrypoints: [join(import.meta.dir, "index.ts")],
-		target: "browser",
-		format: "esm",
-		external: ["cloudflare:sockets"],
-		conditions: ["workerd", "worker", "browser"],
-	});
-	if (!built.success)
-		throw new AggregateError(built.logs, "Worker build failed");
-	script = await built.outputs[0]!.text();
 });
 
 afterAll(async () => {
 	echo.close();
-	for (let mf of workers) await mf.dispose();
+	for (let w of workers) await w.dispose();
 });
 
-async function start(dev: boolean) {
-	let mf = new Miniflare(
-		convertV4MiniflareOptions({
-			modules: true,
-			script,
-			compatibilityDate: "2026-11-20",
-			d1Databases: ["DB"],
-			bindings: {
-				...KEYS,
-				WEB_ORIGIN: WEB,
-				...(dev ? { LOCAL_DEV: "1" } : {}),
-			},
-		}),
-	);
-	workers.push(mf);
-	let base = String(await mf.ready).replace(/\/$/, "");
-	let db = await mf.getD1Database("DB");
-	let sql = await readFile(
-		join(import.meta.dir, "../../api/migrations/0001_init.sql"),
-		"utf8",
-	);
-	for (let statement of sql
-		.split(";")
-		.map((s) => s.trim())
-		.filter(Boolean))
-		await db.prepare(statement).run();
-	return { mf, db, url: base.replace(/^http/, "ws") + "/" };
+async function start(local: boolean): Promise<Worker> {
+	let w = await worker({ local });
+	workers.push(w);
+	return w;
 }
 
 function token(sub = "42", plan = "free"): Promise<string> {
 	return auth.sign(KEYS, "access", sub, 900, { plan, login: "ripley" });
 }
 
-async function usage(
-	db: Awaited<ReturnType<Miniflare["getD1Database"]>>,
-	key: string,
-): Promise<number> {
+async function usage(db: Worker["db"], key: string): Promise<number> {
 	for (let i = 0; i < 50; i++) {
 		let row = await db
 			.prepare("SELECT bytes FROM usage WHERE key = ?1")
