@@ -144,6 +144,41 @@ describe("blackbox", () => {
 	);
 
 	test(
+		"loads a sealed pod from any server, with its key",
+		async () => {
+			let vm = await createKernel({ memoryMiB: 256 });
+			await vm.exec("sh", ["-c", "echo static > /root/s.txt"]);
+			let snapshot = await vm.snapshot({ stop: true });
+			let sealed = await pod.seal(pod.create(snapshot, { title: "demo" }));
+			let bytes = new Uint8Array(
+				await new Response(sealed.stream).arrayBuffer(),
+			);
+			let server = Bun.serve({
+				hostname: "127.0.0.1",
+				port: 0,
+				fetch: () => new Response(bytes),
+			});
+			try {
+				let url = `http://127.0.0.1:${server.port}/demos/demo.pod`;
+				let seen: number[] = [];
+				let opened = await blackbox.load(url, sealed.key, {
+					progress: (got) => seen.push(got),
+				});
+				expect(opened.manifest.title).toBe("demo");
+				expect(seen.at(-1)).toBe(bytes.length);
+				let again = await createKernel({ restore: opened.snapshot });
+				let r = await again.exec("cat", ["/root/s.txt"]);
+				again.stop();
+				expect(r.stdout.trim()).toBe("static");
+				await expect(blackbox.load(url, await pod.key())).rejects.toThrow();
+			} finally {
+				void server.stop(true);
+			}
+		},
+		MINUTE,
+	);
+
+	test(
 		"lets only the owner delete",
 		async () => {
 			let res = await w.fetch("/auth/token", {

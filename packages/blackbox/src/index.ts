@@ -262,13 +262,25 @@ async function download(
 export async function open(link: string, options: Options = {}): Promise<Pod> {
 	let parsed = parse(link);
 	if (!parsed) throw new Error("Not a cryosleep link");
-	let stream = await download(
-		options.fetch ?? fetch,
+	return load(
 		`${options.api ?? API}/api/pods/${parsed.id}/data`,
-		options.progress,
+		parsed.key,
+		options,
 	);
+}
+
+/**
+ * Downloads a sealed pod from any URL and opens it with `key`. A download that breaks off picks up where it stopped.
+ * @example let p = await blackbox.load("https://cryosleep.dev/demos/pod.pod", key);
+ */
+export async function load(
+	url: string,
+	key: string,
+	options: Pick<Options, "fetch" | "progress"> = {},
+): Promise<Pod> {
+	let stream = await download(options.fetch ?? fetch, url, options.progress);
 	let pod = await import("@cryosleep/pod");
-	return pod.open(stream, parsed.key);
+	return pod.open(stream, key);
 }
 
 /**
