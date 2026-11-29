@@ -291,9 +291,6 @@ export function Landing() {
 			</section>
 			<footer>
 				<span>cryosleep.dev</span>
-				<span>
-					built on <a href="https://github.com/pithings/unkernel">unkernel</a>
-				</span>
 			</footer>
 		</main>
 	);
