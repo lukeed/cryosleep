@@ -2,5 +2,6 @@
 
 type ImportMetaEnv = {
 	readonly VITE_API: string;
+	readonly VITE_TCP: string;
 	readonly VITE_TURNSTILE_SITE?: string;
 };

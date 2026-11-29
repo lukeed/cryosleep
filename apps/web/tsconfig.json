@@ -15,6 +15,7 @@
     "noEmit": true,
     "paths": {
       "@cryosleep/pod/key": ["../../packages/pod/src/key.ts"],
+      "@cryosleep/wisp/*": ["../../packages/wisp/src/*.ts"],
       "@cryosleep/*": ["../../packages/*/src/index.ts"]
     }
   },

@@ -1,8 +1,10 @@
 import * as intercom from "@cryosleep/intercom";
-import { createKernel } from "unkernel";
+import { createKernel, NetStack } from "unkernel";
 
 import image from "../distro.json";
-import { KERNEL } from "./config";
+import * as auth from "./auth";
+import { DOH, KERNEL, TCP } from "./config";
+import * as net from "./net";
 
 import type { Hosted } from "@cryosleep/bridge";
 import type { Client, Host } from "@cryosleep/intercom";
@@ -29,7 +31,19 @@ export function distro(): Manifest.Distro {
 }
 
 /**
- * Boots Alpine in this tab.
+ * A network for a machine booted now: TCP through the Wisp server when signed in, none when signed out. 10.0.2.2 reaches the server's own loopback, which only a local development server allows.
+ * @example createKernel({ net: machine.network() })
+ */
+export function network(): NetStack | undefined {
+	if (!auth.user()) return;
+	return new NetStack({
+		backend: net.backend({ url: TCP, token: auth.token, doh: DOH }),
+		hostLoopback: true,
+	});
+}
+
+/**
+ * Boots Alpine in this tab, with a network when signed in.
  * @example let vm = await machine.boot(stage => setStatus(stage));
  */
 export async function boot(
@@ -40,6 +54,7 @@ export async function boot(
 		kernel: KERNEL,
 		distro: image.path,
 		memoryMiB: 512,
+		net: network(),
 	});
 	stage("waking alpine");
 	await vm.exec("true");

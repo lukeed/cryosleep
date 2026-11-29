@@ -14,14 +14,17 @@ import { chromium } from "playwright";
 import { build, createServer, preview } from "vite";
 
 import { worker } from "../../api/src/testing";
+import * as tcp from "../../tcp/src/testing";
 
 import type { Browser, Page } from "playwright";
 import type { PreviewServer, ViteDevServer } from "vite";
 import type { Worker } from "../../api/src/testing";
+import type { Worker as Tcp } from "../../tcp/src/testing";
 
 setDefaultTimeout(180_000);
 
 let w: Worker;
+let net: Tcp;
 let vite: ViteDevServer;
 let site: PreviewServer;
 let out = "";
@@ -34,12 +37,16 @@ let root = join(import.meta.dir, "..");
 let configFile = join(root, "vite.config.ts");
 
 beforeAll(async () => {
-	w = await worker((request) =>
-		new URL(request.url).hostname === "challenges.cloudflare.com"
-			? Response.json({ success: true })
-			: undefined,
-	);
+	w = await worker((request) => {
+		let url = new URL(request.url);
+		if (url.hostname === "challenges.cloudflare.com")
+			return Response.json({ success: true });
+		if (url.href === "https://api.github.com/applications/client-id/token")
+			return Response.json({ user: { id: 9, login: "ripley" } });
+	});
+	net = await tcp.worker({ local: true });
 	process.env.VITE_API = w.base;
+	process.env.VITE_TCP = net.url;
 	out = await mkdtemp(join(tmpdir(), "cryosleep-web-"));
 	await build({
 		root,
@@ -71,6 +78,7 @@ afterAll(async () => {
 	await vite?.close();
 	await site?.close();
 	await w?.dispose();
+	await net?.dispose();
 	if (out) await rm(out, { recursive: true, force: true });
 });
 
@@ -218,6 +226,47 @@ describe("web", () => {
 			),
 		);
 		expect(seen).not.toContain(link.split("#")[1]!);
+	});
+
+	test("a signed-in machine reaches the network through the TCP worker", async () => {
+		let host = Bun.serve({
+			hostname: "127.0.0.1",
+			port: 0,
+			fetch: () => new Response("hello from the host"),
+		});
+		try {
+			let res = await w.fetch("/auth/token", {
+				method: "POST",
+				body: JSON.stringify({ github_token: "gh" }),
+				headers: { "content-type": "application/json" },
+			});
+			let { refresh } = (await res.json()) as { refresh: string };
+			let context = await browser.newContext({
+				viewport: { width: 1280, height: 800 },
+			});
+			await context.addCookies([
+				{
+					name: "cryosleep_refresh",
+					value: refresh,
+					domain: "127.0.0.1",
+					path: "/auth",
+					httpOnly: true,
+					sameSite: "Strict",
+				},
+			]);
+			let page = await context.newPage();
+			page.on("pageerror", (e) => errors.push(e.message));
+			await page.goto(`${origin}/`);
+			await page.getByText("ripley").waitFor();
+			await page.getByRole("button", { name: "Try it now" }).click();
+			await page.waitForSelector(".xterm-rows");
+			await screen(page, /⇒/);
+			await type(page, `wget -qO- http://10.0.2.2:${host.port}/; echo\n`);
+			await screen(page, /hello from the host/);
+			expect(errors).toEqual([]);
+		} finally {
+			void host.stop(true);
+		}
 	});
 
 	test("explains a link without its key", async () => {

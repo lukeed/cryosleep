@@ -11,9 +11,13 @@ const root = fileURLToPath(new URL(".", import.meta.url));
 export default defineConfig(({ mode }) => {
 	let api =
 		loadEnv(mode, root, "VITE_").VITE_API ?? "https://api.cryosleep.dev";
+	let tcp = loadEnv(mode, root, "VITE_").VITE_TCP ?? "wss://tcp.cryosleep.dev/";
 	return {
-		plugins: [solid(), headers(api)],
-		define: { "import.meta.env.VITE_API": JSON.stringify(api) },
+		plugins: [solid(), headers({ api, tcp })],
+		define: {
+			"import.meta.env.VITE_API": JSON.stringify(api),
+			"import.meta.env.VITE_TCP": JSON.stringify(tcp),
+		},
 		optimizeDeps: { exclude: ["@ui-sdk/core"] },
 		resolve: {
 			alias: [

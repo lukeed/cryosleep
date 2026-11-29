@@ -30,7 +30,8 @@ The web app is Solid 2.0. `onSettled` returns its cleanup function (`onCleanup` 
 ## Local development
 
 - API: `bunx wrangler dev --ip 127.0.0.1 --port 8799 --var WEB_ORIGIN:http://127.0.0.1:5173 --var API_ORIGIN:http://127.0.0.1:8799` in `apps/api`, after `bunx wrangler d1 migrations apply cryosleep --local`. `.dev.vars` holds `TOKEN_SECRET`, `TURNSTILE_SECRET` (Cloudflare's test secret `1x0000000000000000000000000000000AA`) and `GITHUB_CLIENT_SECRET`.
-- Web: `bun run --cwd apps/web assets` once, then `VITE_API=http://127.0.0.1:8799 bunx vite --host 127.0.0.1` in `apps/web`.
+- TCP: `bunx wrangler dev --ip 127.0.0.1 --port 8798 --var LOCAL_DEV:1 --var API_ORIGIN:http://127.0.0.1:8799 --persist-to ../api/.wrangler/state` in `apps/tcp`, so it shares the API's local D1. Its `.dev.vars` holds the same `TOKEN_SECRET` as the API's. With `LOCAL_DEV`, a guest reaches your machine's `127.0.0.1` at `10.0.2.2`.
+- Web: `bun run --cwd apps/web assets` once, then `VITE_API=http://127.0.0.1:8799 VITE_TCP=ws://127.0.0.1:8798/ bunx vite --host 127.0.0.1` in `apps/web`. Machines get a network only when you are signed in when they boot.
 - Use `127.0.0.1`, not `localhost`: wrangler can bind one address family and the browser try the other.
 
 ## Deploy
