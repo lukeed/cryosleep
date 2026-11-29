@@ -1000,9 +1000,15 @@ footer {
 	}
 }
 
+@container (max-width: 600px) {
+	.bar-actions .button {
+		padding: 0 calc(12px - 0.12em) 0 12px;
+	}
+}
+
 @container (max-width: 480px) {
 	.bar-actions .button {
-		padding: 0 9px;
+		padding: 0 calc(9px - 0.12em) 0 9px;
 	}
 
 	.net-status {
