@@ -130,5 +130,28 @@ describe("web worker", () => {
 		expect(sent[0]!.auth).toBe("Bearer crw_live_test");
 		expect(sent[0]!.body).toContain('"thaw"');
 		expect((await mf.dispatchFetch(`${base}/e`)).status).toBe(405);
+
+		sent = [];
+		await mf.dispatchFetch(`${base}/e`, {
+			method: "POST",
+			body: JSON.stringify([
+				{
+					n: "pageview",
+					u: `${base}/b/abcdefghijklmnopqrstuv#AGE-SECRET-KEY-1SECRET`,
+					r: "https://cryosleep.dev/b/zzz#AGE-SECRET-KEY-1OTHER",
+				},
+			]),
+		});
+		expect(sent[0]!.body).not.toContain("AGE-SECRET-KEY");
+		expect(sent[0]!.body).not.toContain("abcdefghijklmnopqrstuv");
+		expect(JSON.parse(sent[0]!.body)[0]).toMatchObject({
+			u: `${base}/b/:id`,
+			r: "https://cryosleep.dev/b/:id",
+		});
+		let junk = await mf.dispatchFetch(`${base}/e`, {
+			method: "POST",
+			body: "not json",
+		});
+		expect(junk.status).toBe(400);
 	});
 });

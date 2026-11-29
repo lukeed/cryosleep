@@ -11,6 +11,43 @@ type Env = {
 
 /** The first-party path the app sends analytics events to. */
 const EVENTS = "/e";
+const MAX_EVENTS_BODY = 64 * 1024;
+
+/** A URL without its fragment (a pod's key lives there) and with pod ids hidden, so analytics never sees either. */
+function scrub(value: unknown): unknown {
+	if (typeof value !== "string") return value;
+	try {
+		var url = new URL(value);
+	} catch {
+		return value.replace(/#.*$/, "");
+	}
+	url.hash = "";
+	url.pathname = url.pathname.replace(/^\/b\/[^/]+/, "/b/:id");
+	return url.href;
+}
+
+/** The events request with every page and referrer URL scrubbed, or undefined when it is not a list of events. */
+async function scrubbed(request: Request): Promise<Request | undefined> {
+	let text = await request.text();
+	if (text.length > MAX_EVENTS_BODY) return;
+	try {
+		var events: unknown = JSON.parse(text);
+	} catch {
+		return;
+	}
+	if (!Array.isArray(events)) return;
+	let clean = events.map((e: unknown) =>
+		typeof e === "object" && e !== null && !Array.isArray(e)
+			? Object.fromEntries(
+					Object.entries(e).map(([k, v]) => [
+						k,
+						k === "u" || k === "r" ? scrub(v) : v,
+					]),
+				)
+			: e,
+	);
+	return new Request(request, { body: JSON.stringify(clean) });
+}
 
 const DISTRO = /^\/distros\/([a-z0-9]+\.(?:erofs|ext4))$/;
 
@@ -76,8 +113,10 @@ export default {
 			if (request.method !== "POST") return new Response(null, { status: 405 });
 			if (!env.CROWNE_SITE || !env.CROWNE_KEY)
 				return new Response(null, { status: 204 });
+			let clean = await scrubbed(request);
+			if (!clean) return new Response(null, { status: 400 });
 			return crowne({ key: env.CROWNE_KEY, site: env.CROWNE_SITE }).proxy(
-				request,
+				clean,
 			);
 		}
 		let card = CARDS.find((c) => c.pattern.test(path))?.card;
