@@ -36,19 +36,17 @@ The web app is Solid 2.0. `onSettled` returns its cleanup function (`onCleanup` 
 
 ## Deploy
 
-Not yet deployed. Wrangler is signed in to the "Luke Edwards" account, which has no cryosleep Workers yet. It needs, once:
+A push to `main` deploys: `.github/workflows/ci.yml` runs Verify, then builds the web app, applies D1 migrations and runs `wrangler deploy` for `apps/api` (`api.cryosleep.dev`), `apps/tcp` (`tcp.cryosleep.dev`) and `apps/web` (`cryosleep.dev`). `mise.toml` pins bun and Node for CI, and `mise.lock` holds their checksums: after a pin change, run `mise lock --platform linux-x64,macos-arm64`.
 
-The owner does these:
+The GitHub repo holds `CLOUDFLARE_API_TOKEN` (a user token, "cryosleep GitHub Actions": Workers Scripts Write and D1 Write on the account, Workers Routes Write on the `cryosleep.dev` zone), `CLOUDFLARE_ACCOUNT_ID`, and the variable `TURNSTILE_SITE` (the widget's public site key). Agents cannot delete Cloudflare tokens: reuse this one rather than make another.
 
-- Add the `cryosleep.dev` zone to the Cloudflare account.
-- Create a GitHub OAuth app with device flow enabled, callback `https://api.cryosleep.dev/auth/github/callback`. Its client id goes in `GITHUB_CLIENT_ID` in `apps/api/wrangler.jsonc`; its secret is the API's `GITHUB_CLIENT_SECRET`.
-- Create a Turnstile widget for `cryosleep.dev`, in the dashboard or after `bunx wrangler login` refreshes the token (it lacks `challenge-widgets.write`). The site key is `VITE_TURNSTILE_SITE` for the web build; the secret is the API's `TURNSTILE_SECRET`.
-- Optionally, a Cloudflare Realtime TURN key: the API's `TURN_KEY_ID` and `TURN_KEY_TOKEN`.
+Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosleep-pods` and `cryosleep-distros` (with `debian.erofs` from the pinned unkernel release), and the Turnstile widget `cryosleep`.
 
-An agent can do these, once the owner says go:
+Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, not by CI:
 
-- D1 database `cryosleep`: put its id in `apps/api/wrangler.jsonc` and `apps/tcp/wrangler.jsonc`, then `bunx wrangler d1 migrations apply cryosleep --remote` in `apps/api`.
-- R2 buckets `cryosleep-pods` and `cryosleep-distros`; upload `debian.erofs` from the unkernel release to the second.
-- A random `TOKEN_SECRET`, set on both the API and the TCP worker.
-- The API's other secrets from the owner's steps above.
-- Deploy `apps/api` (`api.cryosleep.dev`), `apps/tcp` (`tcp.cryosleep.dev`) and `apps/web` (`cryosleep.dev`, `bun run build` first).
+- API: `TOKEN_SECRET`, `TURNSTILE_SECRET`, `GITHUB_CLIENT_SECRET`, and optionally `TURN_KEY_ID` and `TURN_KEY_TOKEN`.
+- TCP: the same `TOKEN_SECRET` as the API.
+
+The owner still has to create the GitHub OAuth app (device flow on, callback `https://api.cryosleep.dev/auth/github/callback`): its client id goes in `GITHUB_CLIENT_ID` in `apps/api/wrangler.jsonc`, its secret in the API's `GITHUB_CLIENT_SECRET`. Until then, sign-in does not work.
+
+A new unkernel pin needs its `debian.erofs` uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/debian.erofs --file <path> --remote`.
