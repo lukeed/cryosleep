@@ -266,7 +266,7 @@ a:hover {
 
 .hero {
 	display: grid;
-	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	gap: 56px;
 	align-items: center;
 	padding: 72px 0 48px;
@@ -274,7 +274,7 @@ a:hover {
 
 .hero h1 {
 	margin: 18px 0 0;
-	font: 600 clamp(40px, 5.2vw, 68px)/0.98 var(--display);
+	font: 600 clamp(40px, 5vw, 64px)/1.02 var(--display);
 	letter-spacing: -0.01em;
 	color: var(--ice);
 }
@@ -284,11 +284,37 @@ a:hover {
 	color: var(--frost);
 }
 
-.hero p.lede {
-	margin: 22px 0 30px;
-	max-width: 430px;
-	font-size: 17px;
-	color: var(--text);
+.hero .beats {
+	display: grid;
+	gap: 16px;
+	margin: 34px 0 36px;
+	padding: 0;
+	list-style: none;
+}
+
+.hero .beats li {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	font: 600 24px/1.2 var(--display);
+	color: var(--ice);
+}
+
+.hero .beats img {
+	flex: none;
+	width: 48px;
+	height: 36px;
+	object-fit: contain;
+	object-position: right;
+	image-rendering: pixelated;
+}
+
+.hero .beats b {
+	margin-right: 6px;
+	font: 500 15px/1 var(--mono);
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--frost);
 }
 
 .reveal {
@@ -303,17 +329,6 @@ a:hover {
 
 .reveal:nth-child(3) {
 	animation-delay: calc(100ms * var(--motion));
-}
-
-.crew-link {
-	font: 500 12px/1 var(--mono);
-	letter-spacing: 0.12em;
-	text-transform: uppercase;
-	color: var(--muted);
-}
-
-.crew-link:hover {
-	color: var(--ice);
 }
 
 .glints {
@@ -363,24 +378,11 @@ a:hover {
 	display: grid;
 	place-items: center;
 	background:
-		radial-gradient(
-			circle at 30% 20%,
-			rgba(230, 251, 255, 0.28),
-			transparent 45%
-		),
-		radial-gradient(
-			circle at 75% 80%,
-			rgba(143, 227, 240, 0.22),
-			transparent 50%
-		),
-		linear-gradient(160deg, rgba(143, 227, 240, 0.16), rgba(7, 18, 22, 0.55));
-	backdrop-filter: blur(14px) saturate(1.2);
-	transition:
-		opacity 1.4s var(--ease),
-		backdrop-filter 1.4s var(--ease);
+		url("/brand/stars.svg") center / cover no-repeat,
+		var(--hull-2);
+	transition: opacity 1.4s var(--ease);
 }
 
-.capsule[data-state="thawing"] .frost,
 .capsule[data-state="running"] .frost {
 	-webkit-mask-image: radial-gradient(
 		circle at 50% 55%,
@@ -419,44 +421,15 @@ a:hover {
 	text-align: center;
 }
 
-.frost .pod-card .label {
-	color: var(--frost-dim);
+.frost .pod {
+	width: 192px;
+	height: 192px;
+	margin-bottom: 14px;
+	image-rendering: pixelated;
 }
 
-.frost .crystals {
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	opacity: 0.5;
-	background-image:
-		linear-gradient(
-			60deg,
-			transparent 49.6%,
-			rgba(230, 251, 255, 0.35) 50%,
-			transparent 50.4%
-		),
-		linear-gradient(
-			-60deg,
-			transparent 49.6%,
-			rgba(230, 251, 255, 0.25) 50%,
-			transparent 50.4%
-		),
-		linear-gradient(
-			0deg,
-			transparent 49.7%,
-			rgba(230, 251, 255, 0.18) 50%,
-			transparent 50.3%
-		);
-	background-size:
-		80px 140px,
-		120px 90px,
-		60px 60px;
-	-webkit-mask-image: radial-gradient(
-		circle at 50% 50%,
-		transparent 30%,
-		#000 85%
-	);
-	mask-image: radial-gradient(circle at 50% 50%, transparent 30%, #000 85%);
+.frost .pod-card .label {
+	color: var(--frost-dim);
 }
 
 .manifest {
@@ -984,6 +957,10 @@ footer {
 
 	.capsule {
 		height: 400px;
+	}
+
+	.hero .beats li {
+		font-size: 19px;
 	}
 }
 

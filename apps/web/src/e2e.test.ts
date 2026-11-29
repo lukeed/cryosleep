@@ -113,7 +113,7 @@ async function type(page: Page, text: string): Promise<void> {
 describe("web", () => {
 	test("thaws a machine, shares it as a link, and the link thaws the same machine elsewhere", async () => {
 		let a = await open(`${origin}/`);
-		await a.getByRole("button", { name: "Thaw pod 01" }).click();
+		await a.getByRole("button", { name: "Try it now" }).click();
 		await a.waitForSelector(".xterm-rows");
 		await screen(a, /⇒/);
 		await type(a, "echo frozen-$((6*7)) > ~/note; cd /tmp; echo st''ored\n");
@@ -144,7 +144,7 @@ describe("web", () => {
 	test("an assistant can find every control, and needs a person to share", async () => {
 		let page = await open(`${dev}/`);
 		await page.waitForFunction(() => "cryosleepAgent" in globalThis);
-		await page.getByRole("button", { name: "Thaw pod 01" }).click();
+		await page.getByRole("button", { name: "Try it now" }).click();
 		await page.waitForSelector(".xterm-rows");
 		await screen(page, /⇒/);
 

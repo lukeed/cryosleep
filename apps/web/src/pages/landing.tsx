@@ -52,6 +52,20 @@ const CREW = [
 	},
 ];
 
+const BEATS = [
+	{ icon: "frozen", verb: "Freeze", rest: "it mid-command." },
+	{ icon: "transit", verb: "Send", rest: "it as a link." },
+	{ icon: "running", verb: "Thaw", rest: "it on another device." },
+];
+
+const POD = {
+	frozen: "frozen",
+	thawing: "thaw",
+	running: "thaw",
+	moved: "transit",
+	error: "frozen",
+} as const;
+
 const GLINTS = 9;
 
 /** A seeded number from 0 to 1 for `n`, the same on every visit. */
@@ -138,18 +152,30 @@ export function Landing() {
 	return (
 		<main class="shell">
 			<section class="hero">
-				<div>
+				<div class="pitch">
+					<span class="label reveal">
+						Linux kernel · WebAssembly · nothing to install
+					</span>
 					<h1 class="reveal">
-						A running machine is a <em>file you can send.</em>
+						A real VM <em>in a tab.</em>
 					</h1>
-					<p class="lede reveal">
-						Boot Alpine Linux right here, then freeze it into a link, move it to
-						another device, or put a crew at the keyboard. Everything runs in
-						your browser.
-					</p>
-					<a class="crew-link reveal" href="#crew">
-						Meet the crew ↓
-					</a>
+					<ul class="beats reveal">
+						<For each={BEATS}>
+							{(b) => (
+								<li>
+									<img src={`/brand/${b.icon}.svg`} alt="" class={b.icon} />
+									<span>
+										<b>{b.verb}</b> {b.rest}
+									</span>
+								</li>
+							)}
+						</For>
+					</ul>
+					<Show when={state() === "frozen"}>
+						<Button class="button primary" onClick={thaw}>
+							Try it now
+						</Button>
+					</Show>
 				</div>
 				<div class="capsule panel reveal" data-state={state()}>
 					<Switch>
@@ -168,11 +194,11 @@ export function Landing() {
 						</Match>
 					</Switch>
 					<div class="frost">
-						<div class="crystals" />
 						<Show when={state() === "frozen"}>
 							<Glints />
 						</Show>
 						<div class="pod-card">
+							<img class="pod" src={`/brand/${POD[state()]}.svg`} alt="" />
 							<span class="label">pod 01 · alpine 3.24 · 512 MiB</span>
 							<span class="status">
 								<span
@@ -188,15 +214,6 @@ export function Landing() {
 								<strong>{state() === "moved" ? "in transit" : stage()}</strong>
 							</span>
 							<Switch>
-								<Match when={state() === "frozen"}>
-									<Button
-										class="button primary"
-										aria-label="Thaw pod 01"
-										onClick={thaw}
-									>
-										Thaw
-									</Button>
-								</Match>
 								<Match when={state() === "moved"}>
 									<a class="button primary" href={moved()}>
 										Open where it landed
