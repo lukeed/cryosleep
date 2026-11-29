@@ -27,7 +27,6 @@ describe("programs", () => {
 	test("lists what runs, without kernel threads or helpers, with listening ports", () => {
 		expect(programs.parse(PS, NETSTAT)).toEqual([
 			{ command: "nc -lk -p 8080 -e cat", count: 1, ports: [8080] },
-			{ command: "-sh", count: 3, ports: [] },
 			{
 				command: "wget -qO- https://dl-cdn.alpinelinux.org/alpine/",
 				count: 1,

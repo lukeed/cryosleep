@@ -11,9 +11,11 @@ export type Exec = {
 };
 
 const SCRIPT = "ps -o pid,args; echo ---; netstat -tlnp 2>/dev/null";
+/** Login shells: the terminal tabs already show them. */
+const SHELL = /^-?(ash|sh|bash|zsh)$/;
 
 /**
- * The programs in `ps` output, without kernel threads, init, unkernel's own helpers and the listing itself, with the ports `netstat -tlnp` says they listen on. Identical command lines count together.
+ * The programs in `ps` output, without kernel threads, init, login shells, unkernel's own helpers and the listing itself, with the ports `netstat -tlnp` says they listen on. Identical command lines count together.
  * @example programs.parse(ps, netstat)
  */
 export function parse(ps: string, netstat: string): Program[] {
@@ -35,7 +37,8 @@ export function parse(ps: string, netstat: string): Program[] {
 			command.startsWith("[") ||
 			command === "/sbin/init" ||
 			command.includes("kwbox") ||
-			command.includes("ps -o pid,args")
+			command.includes("ps -o pid,args") ||
+			SHELL.test(command)
 		)
 			continue;
 		let p = out.get(command) ?? { command, count: 0, ports: [] };
