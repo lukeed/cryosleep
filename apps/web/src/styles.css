@@ -133,8 +133,8 @@ a:hover {
 }
 
 .mark img {
-	width: 18px;
-	height: 18px;
+	height: 24px;
+	image-rendering: pixelated;
 }
 
 .label {

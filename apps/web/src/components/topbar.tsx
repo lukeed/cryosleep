@@ -8,8 +8,7 @@ export function Topbar() {
 	return (
 		<header class="shell topbar">
 			<a class="mark" href="/">
-				<img src="/pod.svg" alt="" />
-				cryosleep
+				<img src="/brand/lockup.svg" alt="cryosleep" />
 			</a>
 			<Show
 				when={auth.user()}
