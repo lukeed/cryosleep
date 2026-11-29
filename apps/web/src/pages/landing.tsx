@@ -12,6 +12,7 @@ import {
 
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
+import * as leave from "../lib/leave";
 
 const Console = lazy(() => import("../components/console"), {
 	export: "Console",
@@ -144,6 +145,8 @@ export function Landing() {
 		{ local: Local; booted: Booted } | undefined
 	>();
 	let [drawer, setDrawer] = createSignal(false);
+	let release = () => {};
+	let capsule!: HTMLDivElement;
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let [error, setError] = createSignal("");
 
@@ -155,6 +158,9 @@ export function Landing() {
 			analytics.track("thaw", { from: "landing", network: !!booted.activity });
 			setStage("crew awake");
 			setLive({ local: await machine.attach(booted.vm), booted });
+			release = leave.hold();
+			if (matchMedia("(max-width: 900px)").matches)
+				capsule.scrollIntoView({ block: "start" });
 			setState("running");
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
@@ -184,7 +190,7 @@ export function Landing() {
 							)}
 						</For>
 					</ul>
-					<Show when={state() === "frozen"}>
+					<div class="cta" data-gone={state() === "frozen" ? undefined : ""}>
 						<Button class="button primary" onClick={thaw}>
 							Try it now
 						</Button>
@@ -200,9 +206,9 @@ export function Landing() {
 								first to give it a network.
 							</p>
 						</Show>
-					</Show>
+					</div>
 				</div>
-				<div class="capsule panel reveal" data-state={state()}>
+				<div class="capsule panel reveal" data-state={state()} ref={capsule}>
 					<Switch>
 						<Match when={live()}>
 							{(l) => (
@@ -221,13 +227,19 @@ export function Landing() {
 												activity={l().booted.activity}
 												vm={l().booted.vm}
 												signedIn={!!auth.user()}
+												origin="own"
+												onClose={() => setDrawer(false)}
 											/>
 										</Show>
 									}
 									actions={
 										<Actions
 											local={l().local}
-											onMoved={(link) => (setMoved(link), setState("moved"))}
+											onMoved={(link) => {
+												release();
+												setMoved(link);
+												setState("moved");
+											}}
 										/>
 									}
 								/>

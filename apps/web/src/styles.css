@@ -115,11 +115,26 @@ a:hover {
 }
 
 .topbar {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	height: 64px;
-	border-bottom: 1px solid var(--line);
+}
+
+.topbar::after {
+	content: "";
+	position: absolute;
+	right: 28px;
+	bottom: 0;
+	left: 28px;
+	height: 1px;
+	background: var(--line);
+}
+
+.topbar > .button.ghost,
+.topbar > .status > .button.ghost {
+	margin-right: calc(-16px + 0.12em);
 }
 
 .mark {
@@ -177,7 +192,7 @@ a:hover {
 	align-items: center;
 	gap: 8px;
 	height: 36px;
-	padding: 0 16px;
+	padding: 0 calc(16px - 0.12em) 0 16px;
 	border: 1px solid var(--line-strong);
 	border-radius: var(--radius);
 	background: rgba(143, 227, 240, 0.04);
@@ -493,6 +508,7 @@ footer {
 .console {
 	container-type: inline-size;
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	grid-template-rows: auto minmax(0, 1fr) auto;
 	height: 100%;
 	min-height: 0;
@@ -517,6 +533,48 @@ footer {
 	min-width: 0;
 	overflow-x: auto;
 	scrollbar-width: none;
+	mask-image: linear-gradient(
+		90deg,
+		transparent,
+		#000 var(--fade-start),
+		#000 calc(100% - var(--fade-end)),
+		transparent
+	);
+}
+
+@property --fade-start {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+@property --fade-end {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+@keyframes tab-edges {
+	0% {
+		--fade-start: 0px;
+		--fade-end: 24px;
+	}
+	8%,
+	92% {
+		--fade-start: 24px;
+		--fade-end: 24px;
+	}
+	100% {
+		--fade-start: 24px;
+		--fade-end: 0px;
+	}
+}
+
+@supports (animation-timeline: scroll()) {
+	.tabs {
+		animation: tab-edges linear both;
+		animation-timeline: scroll(self inline);
+	}
 }
 
 .tab {
@@ -539,8 +597,10 @@ footer {
 }
 
 .tab.icon {
+	flex: none;
+	align-self: stretch;
 	justify-content: center;
-	width: 36px;
+	width: 40px;
 	padding: 0;
 }
 
@@ -589,6 +649,20 @@ footer {
 
 .screen .xterm-viewport {
 	background: transparent !important;
+}
+
+.screen .xterm .scrollbar.vertical {
+	width: 6px !important;
+}
+
+.screen .xterm .scrollbar .slider {
+	border-radius: 3px;
+	background: rgba(143, 227, 240, 0.18) !important;
+}
+
+.console-bar .button:focus-visible,
+.console-bar .tab:focus-visible {
+	outline-offset: -3px;
 }
 
 .status {
@@ -691,12 +765,17 @@ footer {
 	font-size: 14px;
 }
 
+.cta[data-gone] {
+	visibility: hidden;
+}
+
 .net-hint {
 	margin-top: 12px;
 }
 
 .link {
-	padding: 0;
+	margin: -10px -4px;
+	padding: 10px 4px;
 	border: 0;
 	background: none;
 	color: var(--frost);
@@ -757,6 +836,19 @@ footer {
 	padding: 14px 18px;
 	border-top: 1px solid var(--line-strong);
 	background: #0b1c21;
+}
+
+.drawer {
+	transition:
+		opacity var(--t-in) ease-out,
+		transform var(--t-in) ease-out;
+}
+
+@starting-style {
+	.drawer {
+		opacity: 0;
+		transform: translateY(6px);
+	}
 }
 
 .drawer-col {
@@ -1059,11 +1151,30 @@ footer {
 	padding: 0 8px;
 }
 
-.turnstile-slot {
+.check-float {
 	position: fixed;
 	right: 20px;
 	bottom: 20px;
-	z-index: 30;
+	z-index: 50;
+	width: min(320px, calc(100vw - 40px));
+}
+
+.check-float::before {
+	content: "Confirm you are a person to continue";
+	display: block;
+	margin-bottom: 8px;
+	font: 500 11px/1 var(--mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.check-float:not([data-asking]) {
+	pointer-events: none;
+}
+
+.check-float:not([data-asking])::before {
+	display: none;
 }
 
 .moving {
@@ -1074,6 +1185,7 @@ footer {
 .screens {
 	position: relative;
 	min-height: 0;
+	overflow: hidden;
 }
 
 .screen-panel {
@@ -1166,11 +1278,6 @@ footer {
 	margin: 18px 0 20px;
 }
 
-.turnstile {
-	min-height: 0;
-	margin-top: 10px;
-}
-
 @media (max-width: 640px) {
 	.shell {
 		padding: 0 16px;
@@ -1183,7 +1290,13 @@ footer {
 	}
 
 	.console-bar .tabs {
-		height: 42px;
+		flex: 1 1 0;
+		height: 44px;
+	}
+
+	.topbar::after {
+		right: 16px;
+		left: 16px;
 	}
 
 	.console-bar .spacer {
@@ -1193,9 +1306,9 @@ footer {
 	.bar-actions {
 		width: calc(100% + 12px);
 		margin: 0 -6px;
-		justify-content: flex-end;
+		justify-content: space-between;
 		border-top: 1px solid var(--line);
-		padding: 4px 6px;
+		padding: 4px 8px;
 	}
 
 	.wide {
@@ -1204,6 +1317,10 @@ footer {
 }
 
 @media (max-width: 900px) {
+	.cta[data-gone] {
+		display: none;
+	}
+
 	.hero {
 		grid-template-columns: 1fr;
 		gap: 36px;

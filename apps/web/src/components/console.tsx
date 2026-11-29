@@ -1,6 +1,6 @@
 import { Button } from "@ui-sdk/solid/button";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/solid/tabs";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 
 import { Terminal } from "./terminal";
 
@@ -18,6 +18,19 @@ export function Console(props: {
 	let [sessions, setSessions] = createSignal<Session[]>([]);
 	let [terms, setTerms] = createSignal<Term[]>([]);
 	let [active, setActive] = createSignal<string | null>(null);
+	let bar!: HTMLDivElement;
+
+	createEffect(
+		() => active(),
+		(id) => {
+			if (!id) return;
+			requestAnimationFrame(() =>
+				bar
+					.querySelector('[role="tab"][aria-selected="true"]')
+					?.scrollIntoView({ block: "nearest", inline: "nearest" }),
+			);
+		},
+	);
 	let [error, setError] = createSignal<string | undefined>();
 
 	let view = async (session?: string) => {
@@ -48,7 +61,7 @@ export function Console(props: {
 			value={active()}
 			onValueChange={(id) => id && void view(id)}
 		>
-			<div class="console-bar">
+			<div class="console-bar" ref={bar}>
 				<TabsList class="tabs" aria-label="Terminal sessions">
 					<For each={sessions()}>
 						{(s) => (

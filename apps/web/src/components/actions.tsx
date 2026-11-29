@@ -1,6 +1,7 @@
 import * as blackbox from "@cryosleep/blackbox";
 import * as bridge from "@cryosleep/bridge";
 import * as shuttle from "@cryosleep/shuttle";
+import { Portal } from "@solidjs/web";
 import {
 	AlertDialog,
 	AlertDialogBackdrop,
@@ -92,40 +93,42 @@ function Slot(props: {
 		toast("Link copied");
 	};
 	return (
-		<Switch>
-			<Match when={props.flow.stage === "working" && props.flow}>
-				{(f) => <Working label={f().label} progress={f().progress} />}
-			</Match>
-			<Match when={props.flow.stage === "done" && props.flow}>
-				{(f) => (
-					<div class="link-field">
-						<Input
-							class="input"
-							readonly
-							aria-label={props.name}
-							value={f().link}
-							data-agent-secret
-							onFocus={(e) => e.currentTarget.select()}
-						/>
-						<Button class="button primary" onClick={() => copy(f().link)}>
-							Copy
-						</Button>
-					</div>
-				)}
-			</Match>
-			<Match when={true}>
-				<Show when={props.flow.stage === "failed" && props.flow}>
-					{(f) => <p class="error">{f().message}</p>}
-				</Show>
-				<Button
-					class="button primary"
-					data-agent-confirm={props.confirm}
-					onClick={props.onAction}
-				>
-					{props.action}
-				</Button>
-			</Match>
-		</Switch>
+		<>
+			<Switch>
+				<Match when={props.flow.stage === "working" && props.flow}>
+					{(f) => <Working label={f().label} progress={f().progress} />}
+				</Match>
+				<Match when={props.flow.stage === "done" && props.flow}>
+					{(f) => (
+						<div class="link-field">
+							<Input
+								class="input"
+								readonly
+								aria-label={props.name}
+								value={f().link}
+								data-agent-secret
+								onFocus={(e) => e.currentTarget.select()}
+							/>
+							<Button class="button primary" onClick={() => copy(f().link)}>
+								Copy
+							</Button>
+						</div>
+					)}
+				</Match>
+				<Match when={true}>
+					<Show when={props.flow.stage === "failed" && props.flow}>
+						{(f) => <p class="error">{f().message}</p>}
+					</Show>
+					<Button
+						class="button primary"
+						data-agent-confirm={props.confirm}
+						onClick={props.onAction}
+					>
+						{props.action}
+					</Button>
+				</Match>
+			</Switch>
+		</>
 	);
 }
 
@@ -325,7 +328,9 @@ export function Actions(props: {
 					</AlertDialogContent>
 				</AlertDialog>
 			</Toolbar>
-			<div class="turnstile-slot" ref={check} />
+			<Portal>
+				<div class="check-float" ref={check} />
+			</Portal>
 		</>
 	);
 }

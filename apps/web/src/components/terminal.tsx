@@ -1,6 +1,6 @@
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal as Xterm } from "@xterm/xterm";
-import { onSettled } from "solid-js";
+import { createEffect, onSettled } from "solid-js";
 
 import type { Term } from "@cryosleep/intercom";
 
@@ -32,6 +32,13 @@ const THEME = {
 export function Terminal(props: { term: Term; active: boolean }) {
 	let box!: HTMLDivElement;
 	let host!: HTMLDivElement;
+	let shown: Xterm | undefined;
+	createEffect(
+		() => props.active,
+		(active) => {
+			if (active) requestAnimationFrame(() => shown?.focus());
+		},
+	);
 	onSettled(() => {
 		let xterm = new Xterm({
 			fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
@@ -45,6 +52,7 @@ export function Terminal(props: { term: Term; active: boolean }) {
 		let fit = new FitAddon();
 		xterm.loadAddon(fit);
 		xterm.open(host);
+		shown = xterm;
 		let sync = () => {
 			if (!box.offsetWidth) return;
 			fit.fit();

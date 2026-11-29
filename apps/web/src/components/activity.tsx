@@ -108,6 +108,10 @@ export function Drawer(props: {
 	activity: Activity | undefined;
 	vm: Exec;
 	signedIn: boolean;
+	/** Whether this is your own machine, or one thawed from a link. */
+	origin: "own" | "link";
+	/** Closes the drawer, as Escape does while focus is in it. */
+	onClose: () => void;
 }) {
 	let { rows, on } = follow(props.activity);
 	let [running, setRunning] = createSignal<Program[] | undefined>();
@@ -129,7 +133,9 @@ export function Drawer(props: {
 
 	let note = () => {
 		if (!props.activity)
-			return "It has no network device, so it stays offline.";
+			return props.origin === "link"
+				? "It was frozen without a network, so it stays offline."
+				: "It started without a network. Sign in before you start one to get it.";
 		if (!props.signedIn) return "Sign in before you thaw to give it a network.";
 		return on()
 			? "Counts against your 1 GB a day. Turn it off at any time."
@@ -137,7 +143,11 @@ export function Drawer(props: {
 	};
 
 	return (
-		<section class="drawer" aria-label="What this machine does">
+		<section
+			class="drawer"
+			aria-label="What this machine does"
+			onKeyDown={(e) => e.key === "Escape" && props.onClose()}
+		>
 			<div class="drawer-col">
 				<div class="drawer-lead">
 					<h3>Network</h3>
@@ -193,22 +203,27 @@ export function Drawer(props: {
 				<h4 class="label">Running</h4>
 				<Show when={running()} fallback={<p class="hint">Reading…</p>}>
 					{(list) => (
-						<ul class="drawer-list">
-							<For each={list()}>
-								{(p) => (
-									<li>
-										<span class="what">{p.command}</span>
-										<span class="state">
-											{p.ports.length
-												? `listens ${p.ports.join(", ")}`
-												: p.count > 1
-													? `×${p.count}`
-													: ""}
-										</span>
-									</li>
-								)}
-							</For>
-						</ul>
+						<Show
+							when={list().length}
+							fallback={<p class="hint">Nothing besides your shells.</p>}
+						>
+							<ul class="drawer-list">
+								<For each={list()}>
+									{(p) => (
+										<li>
+											<span class="what">{p.command}</span>
+											<span class="state">
+												{p.ports.length
+													? `listens ${p.ports.join(", ")}`
+													: p.count > 1
+														? `×${p.count}`
+														: ""}
+											</span>
+										</li>
+									)}
+								</For>
+							</ul>
+						</Show>
 					)}
 				</Show>
 			</div>
