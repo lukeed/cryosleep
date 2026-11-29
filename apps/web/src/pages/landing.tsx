@@ -10,6 +10,7 @@ import {
 	Switch,
 } from "solid-js";
 
+import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 
 const Console = lazy(() => import("../components/console"), {
@@ -151,6 +152,7 @@ export function Landing() {
 		try {
 			let machine = await import("../lib/machine");
 			let booted = await machine.boot((s) => setStage(s));
+			analytics.track("thaw", { from: "landing", network: !!booted.activity });
 			setStage("crew awake");
 			setLive({ local: await machine.attach(booted.vm), booted });
 			setState("running");
@@ -291,6 +293,9 @@ export function Landing() {
 			</section>
 			<footer>
 				<span>cryosleep.dev</span>
+				<span>
+					made by <a href="https://lukeed.com">lukeed</a>
+				</span>
 			</footer>
 		</main>
 	);
