@@ -301,32 +301,39 @@ a:hover {
 
 .hero .beats {
 	display: grid;
-	gap: 16px;
+	grid-template-columns: 36px max-content minmax(0, 1fr);
+	row-gap: 16px;
 	margin: 34px 0 36px;
 	padding: 0;
 	list-style: none;
 }
 
 .hero .beats li {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	font: 600 24px/1.2 var(--display);
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: baseline;
+	font: 600 24px/36px var(--display);
 	color: var(--ice);
 }
 
 .hero .beats img {
-	flex: none;
-	width: 48px;
+	width: 36px;
 	height: 36px;
 	object-fit: contain;
 	object-position: right;
 	image-rendering: pixelated;
+	align-self: center;
+}
+
+.hero .beats img.transit {
+	width: 48px;
+	margin-left: -12px;
 }
 
 .hero .beats b {
-	margin-right: 6px;
-	font: 500 15px/1 var(--mono);
+	padding: 0 12px 0 16px;
+	font: 500 15px/36px var(--mono);
 	letter-spacing: 0.12em;
 	text-transform: uppercase;
 	color: var(--frost);

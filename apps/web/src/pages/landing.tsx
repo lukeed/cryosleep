@@ -183,9 +183,8 @@ export function Landing() {
 							{(b) => (
 								<li>
 									<img src={`/brand/${b.icon}.svg`} alt="" class={b.icon} />
-									<span>
-										<b>{b.verb}</b> {b.rest}
-									</span>
+									<b>{b.verb}</b>
+									<span>{b.rest}</span>
 								</li>
 							)}
 						</For>
