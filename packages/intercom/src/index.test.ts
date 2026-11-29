@@ -76,6 +76,20 @@ describe("intercom", () => {
 		expect(h.sessions()[0]!.viewers).toBe(2);
 	});
 
+	test("replays history without the terminal queries in it, so no terminal answers them twice", async () => {
+		let h = intercom.host(await machine());
+		let alice = await viewer(h, "alice");
+		let a = await alice.open({ cols: 100, rows: 30 });
+		let seenA = reader(a);
+		a.write("printf 'q1\\033[6nq2\\033[cq3\\033]11;?\\007q4\\033[31mred\\n'\n");
+		await seenA(/q1\x1b\[6nq2\x1b\[cq3\x1b\]11;\?\x07q4/);
+
+		let bob = await viewer(h, "bob");
+		let b = await bob.open({ cols: 100, rows: 30, session: a.id });
+		let replayed = await reader(b)(/q1q2q3q4\x1b\[31mred/);
+		expect(replayed).not.toContain("\x1b[6n");
+	});
+
 	test("a viewer that falls behind skips ahead to the screen instead of queueing everything", async () => {
 		let h = intercom.host(await machine(), { scrollback: 64 * 1024 });
 		let alice = await viewer(h, "alice");

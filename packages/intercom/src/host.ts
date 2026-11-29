@@ -63,6 +63,44 @@ type Shared = {
 	viewers: Map<Viewer, number>;
 };
 
+const ESC = 0x1b;
+const BEL = 0x07;
+
+/** The length of the terminal query at `i` (cursor position, status, device attributes, a color), or 0. A terminal answers each one as typed input. */
+function query(b: Uint8Array, i: number): number {
+	if (b[i] !== ESC) return 0;
+	if (b[i + 1] === 0x5b) {
+		let j = i + 2;
+		if (b[j] === 0x3f || b[j] === 0x3e) j++;
+		while (b[j]! >= 0x30 && b[j]! <= 0x39) j++;
+		return b[j] === 0x6e || b[j] === 0x63 ? j - i + 1 : 0;
+	}
+	if (b[i + 1] === 0x5d) {
+		let j = i + 2;
+		while (j < b.length && j - i < 32 && b[j] !== BEL && b[j] !== ESC) j++;
+		if (b[j - 1] !== 0x3f || b[j - 2] !== 0x3b) return 0;
+		if (b[j] === BEL) return j - i + 1;
+		if (b[j] === ESC && b[j + 1] === 0x5c) return j - i + 2;
+	}
+	return 0;
+}
+
+/** Scrollback as one buffer, without the queries in it: they were answered when they were live, and a terminal replaying them would answer again, into the program's input. */
+function history(scrollback: Uint8Array[]): Uint8Array {
+	let all = joined(
+		scrollback,
+		scrollback.reduce((n, c) => n + c.length, 0),
+	);
+	let out = new Uint8Array(all.length);
+	let n = 0;
+	for (let i = 0; i < all.length;) {
+		let skip = query(all, i);
+		if (skip) i += skip;
+		else out[n++] = all[i++]!;
+	}
+	return out.subarray(0, n);
+}
+
 function joined(parts: Uint8Array[], size: number): Uint8Array {
 	if (parts.length === 1) return parts[0]!;
 	let out = new Uint8Array(size);
@@ -112,19 +150,16 @@ export function host(vm: Machine, options: Options = {}): Host {
 		v.stale.delete(stream);
 		let s = v.streams.get(stream);
 		if (!s) return;
-		let parts: Uint8Array[] = [RESET];
-		let size = RESET.length;
-		let flush = () => {
-			v.channel.send(frame.encode(Kind.Data, stream, joined(parts, size)));
-			parts = [];
-			size = 0;
-		};
-		for (let chunk of s.scrollback) {
-			if (size && size + chunk.length > FRAME) flush();
-			parts.push(chunk);
-			size += chunk.length;
-		}
-		if (size) flush();
+		let past = history(s.scrollback);
+		let first = joined(
+			[RESET, past.subarray(0, FRAME - RESET.length)],
+			Math.min(FRAME, RESET.length + past.length),
+		);
+		v.channel.send(frame.encode(Kind.Data, stream, first));
+		for (let at = FRAME - RESET.length; at < past.length; at += FRAME)
+			v.channel.send(
+				frame.encode(Kind.Data, stream, past.subarray(at, at + FRAME)),
+			);
 	};
 
 	let pump = async (v: Viewer) => {
@@ -248,7 +283,9 @@ export function host(vm: Machine, options: Options = {}): Host {
 		v.sizes.set(s, size);
 		s.viewers.set(v, stream);
 		post(v, frame.encode(Kind.Opened, stream, { id: s.id, title: s.title }));
-		for (let chunk of s.scrollback) emit(v, stream, chunk);
+		let past = history(s.scrollback);
+		for (let at = 0; at < past.length; at += FRAME)
+			emit(v, stream, past.subarray(at, at + FRAME));
 		fit(s);
 		broadcast();
 	};
