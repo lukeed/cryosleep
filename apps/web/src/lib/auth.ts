@@ -1,10 +1,12 @@
 import { createSignal } from "solid-js";
 
+import * as analytics from "./analytics";
 import { API } from "./config";
 
 export type User = { login: string; plan: string };
 
 const RETURN = "cryosleep:return-hash";
+const SIGNING_IN = "cryosleep:signing-in";
 const [user, setUser] = createSignal<User | undefined>();
 let access: { token: string; until: number } | undefined;
 
@@ -27,6 +29,10 @@ export async function refresh(): Promise<string | undefined> {
 	let body: { access: string; expires: number; user: User } = await res.json();
 	access = { token: body.access, until: Date.now() + body.expires * 1000 };
 	setUser(body.user);
+	if (sessionStorage.getItem(SIGNING_IN)) {
+		sessionStorage.removeItem(SIGNING_IN);
+		analytics.track("login");
+	}
 	return body.access;
 }
 
@@ -45,6 +51,7 @@ export async function token(): Promise<string | undefined> {
  */
 export function signIn(): void {
 	if (location.hash) sessionStorage.setItem(RETURN, location.hash);
+	sessionStorage.setItem(SIGNING_IN, "1");
 	location.href = `${API}/auth/github?return=${encodeURIComponent(location.pathname)}`;
 }
 

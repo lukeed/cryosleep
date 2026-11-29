@@ -30,6 +30,7 @@ import { Toolbar, ToolbarButton } from "@ui-sdk/solid/toolbar";
 import { createSignal, Match, Show, Switch } from "solid-js";
 
 import { asking } from "../lib/agent";
+import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import { API } from "../lib/config";
 import * as machine from "../lib/machine";
@@ -180,6 +181,7 @@ export function Actions(props: {
 					}),
 			});
 			setShare({ stage: "done", link: shared.url, expires: shared.expires });
+			analytics.track("share", { signed_in: !!auth.user() });
 			if (!sharing())
 				toast("Copy is frozen", { description: "Open Share for its link." });
 		} catch (err) {
@@ -201,6 +203,7 @@ export function Actions(props: {
 			setRoom(opened);
 			props.onRoom?.(opened, hosting);
 			setInvite({ stage: "done", link: opened.link });
+			analytics.track("invite");
 		} catch (err) {
 			setInvite({ stage: "failed", message: message(err) });
 		}
@@ -224,6 +227,7 @@ export function Actions(props: {
 					}),
 			});
 			setMoving(IDLE);
+			analytics.track("move");
 			props.onMoved(sent.url);
 		} catch (err) {
 			setMoving(IDLE);

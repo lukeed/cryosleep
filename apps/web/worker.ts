@@ -1,7 +1,16 @@
+import { crowne } from "crowne/server";
+
 type Env = {
 	ASSETS: Fetcher;
 	DISTROS: R2Bucket;
+	/** crowne site id; analytics events are dropped without it. */
+	CROWNE_SITE?: string;
+	/** crowne key with the events:write scope. */
+	CROWNE_KEY?: string;
 };
+
+/** The first-party path the app sends analytics events to. */
+const EVENTS = "/e";
 
 const DISTRO = /^\/distros\/([a-z0-9]+\.(?:erofs|ext4))$/;
 
@@ -63,6 +72,14 @@ async function preview(
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		let path = new URL(request.url).pathname;
+		if (path === EVENTS) {
+			if (request.method !== "POST") return new Response(null, { status: 405 });
+			if (!env.CROWNE_SITE || !env.CROWNE_KEY)
+				return new Response(null, { status: 204 });
+			return crowne({ key: env.CROWNE_KEY, site: env.CROWNE_SITE }).proxy(
+				request,
+			);
+		}
 		let card = CARDS.find((c) => c.pattern.test(path))?.card;
 		if (card && (request.method === "GET" || request.method === "HEAD"))
 			return preview(request, env, card);

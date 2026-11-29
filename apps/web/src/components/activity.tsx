@@ -1,6 +1,7 @@
 import { Switch, SwitchThumb } from "@ui-sdk/solid/switch";
 import { createSignal, For, onSettled, Show } from "solid-js";
 
+import * as analytics from "../lib/analytics";
 import * as programs from "../lib/programs";
 
 import type { Activity, Entry } from "../lib/activity";
@@ -147,7 +148,10 @@ export function Drawer(props: {
 								aria-label="Network"
 								checked={on()}
 								disabled={!props.signedIn}
-								onCheckedChange={(checked) => a().setAllowed(checked)}
+								onCheckedChange={(checked) => {
+									a().setAllowed(checked);
+									analytics.track(checked ? "network:on" : "network:off");
+								}}
 								data-agent-confirm="Lets this machine reach the internet; it counts against your daily quota"
 							>
 								<SwitchThumb class="switch-thumb" />

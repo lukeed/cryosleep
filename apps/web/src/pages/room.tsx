@@ -13,6 +13,7 @@ import {
 	Switch,
 } from "solid-js";
 
+import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import { API, KERNEL } from "../lib/config";
 
@@ -73,6 +74,7 @@ export function Room() {
 				name: name(),
 			});
 			setRoom(r);
+			analytics.track("join");
 			setPeers(r.peers());
 			r.watch(() => setPeers(r.peers()));
 			bridge.follow(r, {

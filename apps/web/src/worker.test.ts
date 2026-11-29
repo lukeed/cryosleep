@@ -18,6 +18,7 @@ let root = join(import.meta.dir, "..");
 let dir = "";
 let mf: Miniflare;
 let base = "";
+let sent: { url: string; auth: string | null; body: string }[] = [];
 
 beforeAll(async () => {
 	dir = await mkdtemp(join(tmpdir(), "cryosleep-web-worker-"));
@@ -37,10 +38,19 @@ beforeAll(async () => {
 			script: await built.outputs[0]!.text(),
 			compatibilityDate: "2026-11-20",
 			r2Buckets: ["DISTROS"],
+			bindings: { CROWNE_SITE: "site-1", CROWNE_KEY: "crw_live_test" },
+			outboundService: async (request: Request) => {
+				sent.push({
+					url: request.url,
+					auth: request.headers.get("authorization"),
+					body: await request.text(),
+				});
+				return Response.json({ ok: true }, { status: 202 });
+			},
 			assets: {
 				directory: dir,
 				binding: "ASSETS",
-				run_worker_first: ["/distros/*", "/b/*", "/r"],
+				run_worker_first: ["/distros/*", "/b/*", "/r", "/e"],
 				routerConfig: { has_user_worker: true },
 				assetConfig: { not_found_handling: "single-page-application" },
 			},
@@ -104,5 +114,21 @@ describe("web worker", () => {
 		let missing = await mf.dispatchFetch(`${base}/distros/debian.erofs`);
 		expect(missing.status).toBe(404);
 		expect(await missing.text()).toBe("No such distro");
+	});
+
+	test("forwards analytics events to crowne with the site's key, from its own path", async () => {
+		let res = await mf.dispatchFetch(`${base}/e`, {
+			method: "POST",
+			body: JSON.stringify([
+				{ n: "thaw", u: `${base}/`, p: { from: "landing" } },
+			]),
+			headers: { "content-type": "application/json" },
+		});
+		expect(res.status).toBe(202);
+		expect(sent).toHaveLength(1);
+		expect(sent[0]!.url).toBe("https://in.crowne.io/v1/events?site=site-1");
+		expect(sent[0]!.auth).toBe("Bearer crw_live_test");
+		expect(sent[0]!.body).toContain('"thaw"');
+		expect((await mf.dispatchFetch(`${base}/e`)).status).toBe(405);
 	});
 });

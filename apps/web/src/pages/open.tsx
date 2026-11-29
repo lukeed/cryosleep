@@ -16,6 +16,7 @@ import {
 	Switch,
 } from "solid-js";
 
+import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import { API, DISTROS, KERNEL } from "../lib/config";
 
@@ -98,6 +99,7 @@ export function Open() {
 			});
 			let l = await machine.attach(vm);
 			await l.host.adopt(p.manifest.sessions);
+			analytics.track("thaw", { from: "link", distro: name ?? "base" });
 			setLive({ local: l, booted: { vm, activity: link?.activity } });
 		} catch (err) {
 			setProgress(undefined);

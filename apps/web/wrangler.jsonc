@@ -8,7 +8,8 @@
 		"directory": "./dist",
 		"binding": "ASSETS",
 		"not_found_handling": "single-page-application",
-		"run_worker_first": ["/distros/*", "/b/*", "/r"],
+		"run_worker_first": ["/distros/*", "/b/*", "/r", "/e"],
 	},
+	"vars": { "CROWNE_SITE": "" },
 	"r2_buckets": [{ "binding": "DISTROS", "bucket_name": "cryosleep-distros" }],
 }

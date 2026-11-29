@@ -49,6 +49,7 @@
         "@ui-sdk/solid": "0.1.0-beta.17",
         "@xterm/addon-fit": "0.11.0",
         "@xterm/xterm": "6.0.0",
+        "crowne": "0.4.0",
         "solid-js": "2.0.4",
         "unkernel": "0.2.0-261127-3b71fa5",
       },
@@ -548,6 +549,8 @@
     "convert-source-map": ["convert-source-map@2.0.0", "", {}, "sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg=="],
 
     "cookie": ["cookie@1.1.1", "", {}, "sha512-ei8Aos7ja0weRpFzJnEA9UHJ/7XQmqglbRwnf2ATjcB9Wq874VKH9kfjjirM6UhU2/E5fFYadylyhFldcqSidQ=="],
+
+    "crowne": ["crowne@0.4.0", "", {}, "sha512-/Rm+SmsH9ZXo0PiawKVlL2Dn9x6OD3vqp8D/smqTPGGjSH9tL28K0p4i+7yFOg55sN3yNIQVqiY9OeePpX2BkQ=="],
 
     "cryosleep": ["cryosleep@workspace:packages/cli"],
 
