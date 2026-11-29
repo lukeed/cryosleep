@@ -115,7 +115,7 @@ function Glints() {
 					<i
 						class="glint"
 						style={{
-							left: `${8 + hash(k * 7 + 1) * 84}%`,
+							left: `${(k % 2 ? 70 : 6) + hash(k * 7 + 1) * 24}%`,
 							top: `${8 + hash(k * 13 + 5) * 84}%`,
 						}}
 					/>
