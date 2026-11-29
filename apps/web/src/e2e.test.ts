@@ -208,6 +208,11 @@ describe("web", () => {
 		await screen(b, /fresh/);
 		await type(b, "cat ~/note; pwd\n");
 		await screen(b, /frozen-42[\s\S]*\/tmp/);
+		await b.getByRole("button", { name: "Share" }).click();
+		let sheet = await b
+			.getByRole("dialog", { name: "Share a frozen copy" })
+			.boundingBox();
+		expect(sheet?.height).toBeLessThan(260);
 		expect(errors).toEqual([]);
 	});
 

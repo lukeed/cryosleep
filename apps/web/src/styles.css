@@ -1156,7 +1156,7 @@ footer {
 	padding-bottom: 20px;
 }
 
-.machine-page .panel {
+.machine-page > .panel {
 	height: 100%;
 }
 
