@@ -40,7 +40,7 @@ A push to `main` deploys: `.github/workflows/ci.yml` runs Verify, then builds th
 
 The GitHub repo holds `CLOUDFLARE_API_TOKEN` (a user token, "cryosleep GitHub Actions": Workers Scripts Write and D1 Write on the account, Workers Routes Write on the `cryosleep.dev` zone), `CLOUDFLARE_ACCOUNT_ID`, and the variable `TURNSTILE_SITE` (the widget's public site key). Agents cannot delete Cloudflare tokens: reuse this one rather than make another.
 
-Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosleep-pods` and `cryosleep-distros` (with `debian.erofs` from the pinned unkernel release), and the Turnstile widget `cryosleep`.
+Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosleep-pods` and `cryosleep-distros` (with `alpine.erofs` and `debian.erofs` from the pinned unkernel release), and the Turnstile widget `cryosleep`.
 
 Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, not by CI:
 
@@ -49,4 +49,4 @@ Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, no
 
 The owner still has to create the GitHub OAuth app (device flow on, callback `https://api.cryosleep.dev/auth/github/callback`): its client id goes in `GITHUB_CLIENT_ID` in `apps/api/wrangler.jsonc`, its secret in the API's `GITHUB_CLIENT_SECRET`. Until then, sign-in does not work.
 
-A new unkernel pin needs its `debian.erofs` uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/debian.erofs --file <path> --remote`.
+The web worker serves `/distros/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs both images from its release uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<name>.erofs --file <path> --remote`, for `alpine` and `debian`.

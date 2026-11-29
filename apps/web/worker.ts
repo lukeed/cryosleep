@@ -10,14 +10,17 @@ export default {
 		let name = DISTRO.exec(new URL(request.url).pathname)?.[1];
 		if (!name || (request.method !== "GET" && request.method !== "HEAD"))
 			return env.ASSETS.fetch(request);
-		let fromAssets = await env.ASSETS.fetch(request);
-		if (fromAssets.ok || fromAssets.status === 206 || fromAssets.status === 304)
-			return fromAssets;
 		let object = await env.DISTROS.get(name, {
 			range: request.headers,
 			onlyIf: request.headers,
 		});
-		if (!object) return new Response("No such distro", { status: 404 });
+		if (!object) {
+			let asset = await env.ASSETS.fetch(request);
+			let html = asset.headers.get("content-type")?.startsWith("text/html");
+			return asset.ok && !html
+				? asset
+				: new Response("No such distro", { status: 404 });
+		}
 		let headers = new Headers({
 			"content-type": "application/octet-stream",
 			"accept-ranges": "bytes",
