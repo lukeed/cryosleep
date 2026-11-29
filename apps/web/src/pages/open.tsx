@@ -18,6 +18,7 @@ import {
 
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
+import * as leave from "../lib/leave";
 import { API, DISTROS, KERNEL } from "../lib/config";
 
 import type { Info } from "@cryosleep/blackbox";
@@ -51,6 +52,7 @@ export function Open() {
 		{ local: Local; booted: Booted } | undefined
 	>();
 	let [drawer, setDrawer] = createSignal(true);
+	let release = () => {};
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let parsed = blackbox.parse(location.href);
 
@@ -101,6 +103,7 @@ export function Open() {
 			await l.host.adopt(p.manifest.sessions);
 			analytics.track("thaw", { from: "link", distro: name ?? "base" });
 			setLive({ local: l, booted: { vm, activity: link?.activity } });
+			release = leave.hold();
 		} catch (err) {
 			setProgress(undefined);
 			setError(err instanceof Error ? err.message : String(err));
@@ -129,13 +132,18 @@ export function Open() {
 												activity={l().booted.activity}
 												vm={l().booted.vm}
 												signedIn={!!auth.user()}
+												origin="link"
+												onClose={() => setDrawer(false)}
 											/>
 										</Show>
 									}
 									actions={
 										<Actions
 											local={l().local}
-											onMoved={(link) => setMoved(link)}
+											onMoved={(link) => {
+												release();
+												setMoved(link);
+											}}
 										/>
 									}
 								/>

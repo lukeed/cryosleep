@@ -15,6 +15,7 @@ import {
 
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
+import * as leave from "../lib/leave";
 import { API, KERNEL } from "../lib/config";
 
 import type { Hosting, PeerInfo, Room as Crew } from "@cryosleep/bridge";
@@ -59,6 +60,8 @@ export function Room() {
 			: "This link is missing its key. Ask for the whole link, including the part after #.",
 	);
 
+	let release = () => {};
+
 	let join = async () => {
 		if (!secret) return;
 		setStatus("docking");
@@ -87,6 +90,8 @@ export function Room() {
 						`receiving the machine ${total ? Math.round((got / total) * 100) : 0}%`,
 					),
 				async hosting(h) {
+					release();
+					release = leave.hold();
 					setHosting(h);
 					setStatus("you are the host");
 					setClient((await machine.attach(h.vm, h.host)).client);
@@ -112,6 +117,7 @@ export function Room() {
 		if (!r || !h) return;
 		let bridge = await import("@cryosleep/bridge");
 		setStatus("handing over");
+		release();
 		setClient(undefined);
 		setHosting(undefined);
 		await bridge.handoff(r, h, to);
