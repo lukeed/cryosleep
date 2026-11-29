@@ -10,6 +10,6 @@
 		"not_found_handling": "single-page-application",
 		"run_worker_first": ["/distros/*", "/b/*", "/r", "/e"],
 	},
-	"vars": { "CROWNE_SITE": "" },
+	"vars": { "CROWNE_SITE": "01M8MMB50CJHBKNB70S26KVQ5K" },
 	"r2_buckets": [{ "binding": "DISTROS", "bucket_name": "cryosleep-distros" }],
 }
