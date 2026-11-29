@@ -10,6 +10,8 @@ import {
 	Switch,
 } from "solid-js";
 
+import * as auth from "../lib/auth";
+
 const Console = lazy(() => import("../components/console"), {
 	export: "Console",
 });
@@ -134,9 +136,11 @@ export function Landing() {
 	let [local, setLocal] = createSignal<Local | undefined>();
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let [error, setError] = createSignal("");
+	let [online, setOnline] = createSignal(false);
 
 	let thaw = async () => {
 		setState("thawing");
+		setOnline(!!auth.user());
 		try {
 			let machine = await import("../lib/machine");
 			let vm = await machine.boot((s) => setStage(s));
@@ -175,6 +179,18 @@ export function Landing() {
 						<Button class="button primary" onClick={thaw}>
 							Try it now
 						</Button>
+						<Show when={!auth.user()}>
+							<p class="hint net-hint">
+								<button
+									class="link"
+									type="button"
+									onClick={() => auth.signIn()}
+								>
+									Sign in
+								</button>{" "}
+								first to give it a network.
+							</p>
+						</Show>
 					</Show>
 				</div>
 				<div class="capsule panel reveal" data-state={state()}>
@@ -183,6 +199,14 @@ export function Landing() {
 							{(l) => (
 								<Console
 									client={l().client}
+									status={
+										<Show when={!online()}>
+											<span class="status offline">
+												<span class="led" />
+												no network
+											</span>
+										</Show>
+									}
 									actions={
 										<Actions
 											local={l()}

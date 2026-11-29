@@ -690,6 +690,29 @@ footer {
 	font-size: 14px;
 }
 
+.net-hint {
+	margin-top: 12px;
+}
+
+.link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--frost);
+	font: inherit;
+	cursor: pointer;
+}
+
+.link:hover {
+	color: var(--ice);
+	text-decoration: underline;
+}
+
+.status.offline {
+	gap: 8px;
+	margin-right: 10px;
+}
+
 .backdrop {
 	position: fixed;
 	inset: 0;
