@@ -154,7 +154,7 @@ export function Landing() {
 			<section class="hero">
 				<div class="pitch">
 					<span class="label reveal">
-						Linux kernel · WebAssembly · nothing to install
+						Linux kernel · WebAssembly · no install
 					</span>
 					<h1 class="reveal">
 						A real VM <em>in a tab.</em>
