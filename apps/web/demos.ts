@@ -180,7 +180,7 @@ let demos: Record<string, Demo> = {
 		}),
 	),
 };
-await writeFile(INDEX, `${JSON.stringify(demos, null, "\t")}\n`);
+await writeFile(INDEX, `${JSON.stringify(demos, null, 2)}\n`);
 console.log(`~> src/demos.json (unkernel ${meta.version})`);
 console.log("\nUpload, then deploy:");
 for (let d of Object.values(demos))
