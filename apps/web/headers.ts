@@ -20,7 +20,7 @@ export function security(to: Origins): Record<string, string> {
 		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data:",
 		"font-src 'self' data:",
-		`connect-src 'self' ${api} ${socket(to.api)} ${socket(to.tcp)} ${DOH} ${TURNSTILE}`,
+		`connect-src 'self' data: ${api} ${socket(to.api)} ${socket(to.tcp)} ${DOH} ${TURNSTILE}`,
 		`frame-src ${TURNSTILE}`,
 		"worker-src 'self' blob:",
 		"object-src 'none'",
