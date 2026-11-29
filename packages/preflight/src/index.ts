@@ -6,9 +6,12 @@ import * as shuttle from "@cryosleep/shuttle";
 import { createKernel, directBackend, fetchDistro, nodeFs } from "unkernel";
 
 import type { Shared } from "@cryosleep/blackbox";
+import type { Pod } from "@cryosleep/pod";
 import type { KernelInstance, Pty } from "unkernel";
 
-export type Options = {
+const WEB = "https://cryosleep.dev";
+
+export type Build = {
 	/** The project folder to copy in. */
 	root: string;
 	/** Prepares the machine, in the project folder. */
@@ -19,11 +22,15 @@ export type Options = {
 	/** Guest memory in MiB. @default 1024 */
 	memory?: number;
 	title?: string;
-	api?: string;
+	/** Where the pod says its distro lives. @default "https://cryosleep.dev" */
 	web?: string;
+	log?: (message: string) => void;
+};
+
+export type Options = Build & {
+	api?: string;
 	/** A bearer token for the upload: a GitHub OIDC token in CI. */
 	token: string | (() => Promise<string>);
-	log?: (message: string) => void;
 };
 
 type Index = {
@@ -52,16 +59,11 @@ async function must(
 }
 
 /**
- * Boots a distro, copies the project in, runs `run`, leaves a shell (and `start`) waiting, freezes it, and uploads it.
- * @example let { url } = await preflight.prepare({ root: ".", run: "npm ci", token: oidc });
+ * Boots a distro, copies the project in, runs `run`, leaves a shell (and `start`) waiting, and freezes it.
+ * @example let p = await preflight.build({ root: ".", run: "npm ci" });
  */
-export async function prepare(options: Options): Promise<Shared> {
-	let {
-		distro = "debian",
-		memory = 1024,
-		web = "https://cryosleep.dev",
-		log = () => {},
-	} = options;
+export async function build(options: Build): Promise<Pod> {
+	let { distro = "debian", memory = 1024, web = WEB, log = () => {} } = options;
 	log(`fetching ${distro}`);
 	let image = await fetchDistro(distro);
 	let index: Index = JSON.parse(
@@ -70,9 +72,10 @@ export async function prepare(options: Options): Promise<Shared> {
 	let entry = index.distros.find((d) => d.name === distro);
 	if (!entry) throw new Error(`No ${distro} in the unkernel release`);
 
-	log("booting");
+	let url = `${web}/distros/${entry.file}`;
+	log(`booting from ${url}`);
 	let vm = await createKernel({
-		distro: image,
+		distro: url,
 		net: directBackend(),
 		memoryMiB: memory,
 	});
@@ -117,24 +120,32 @@ export async function prepare(options: Options): Promise<Shared> {
 		await new Promise((r) => setTimeout(r, options.start ? 3000 : 500));
 
 		log("freezing");
-		let pod = await shuttle.suspend(vm, {
+		return await shuttle.suspend(vm, {
 			title: options.title,
 			distro: {
 				name: distro,
-				url: `${web}/distros/${entry.file}`,
+				url,
 				sha256: entry.sha256,
 				size: entry.size,
 			},
 		});
-		log("uploading");
-		return await blackbox.share(pod, {
-			api: options.api,
-			web,
-			token: options.token,
-		});
 	} finally {
 		vm.stop();
 	}
+}
+
+/**
+ * Builds the machine, as `build` does, and uploads it.
+ * @example let { url } = await preflight.prepare({ root: ".", run: "npm ci", token: oidc });
+ */
+export async function prepare(options: Options): Promise<Shared> {
+	let pod = await build(options);
+	options.log?.("uploading");
+	return blackbox.share(pod, {
+		api: options.api,
+		web: options.web ?? WEB,
+		token: options.token,
+	});
 }
 
 /**

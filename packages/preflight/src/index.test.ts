@@ -28,6 +28,8 @@ setDefaultTimeout(240_000);
 let w: Worker;
 let key: CryptoKey;
 let jwks: unknown;
+let site: Server<undefined>;
+let web = "";
 
 beforeAll(async () => {
 	let pair = await generateKeyPair("RS256", { extractable: true });
@@ -42,6 +44,16 @@ beforeAll(async () => {
 			},
 		],
 	};
+	let image = await fetchDistro("alpine");
+	site = Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: (req) =>
+			new URL(req.url).pathname === "/distros/alpine.erofs"
+				? new Response(Bun.file(image))
+				: new Response("not found", { status: 404 }),
+	});
+	web = `http://127.0.0.1:${site.port}`;
 	w = await worker((request) =>
 		request.url ===
 		"https://token.actions.githubusercontent.com/.well-known/jwks"
@@ -50,7 +62,10 @@ beforeAll(async () => {
 	);
 });
 
-afterAll(() => w.dispose());
+afterAll(async () => {
+	await w.dispose();
+	void site.stop(true);
+});
 
 function oidc(): Promise<string> {
 	return new SignJWT({
@@ -83,16 +98,15 @@ describe("preflight", () => {
 			distro: "alpine",
 			memory: 512,
 			api: w.base,
+			web,
 			token: oidc,
 		});
 
 		let p = await blackbox.open(shared.url, { api: w.base });
 		expect(p.manifest.sessions).toHaveLength(2);
 		expect(p.manifest.distro?.name).toBe("alpine");
-		expect(p.manifest.distro?.url).toBe(
-			"https://cryosleep.dev/distros/alpine.erofs",
-		);
-		let vm = await shuttle.resume(p, { distro: await fetchDistro("alpine") });
+		expect(p.manifest.distro?.url).toBe(`${web}/distros/alpine.erofs`);
+		let vm = await shuttle.resume(p);
 		try {
 			let host = intercom.host(vm);
 			await host.adopt(p.manifest.sessions);
@@ -144,6 +158,7 @@ describe("preflight", () => {
 				distro: "alpine",
 				memory: 512,
 				api: w.base,
+				web,
 				token: oidc,
 			}),
 		).rejects.toThrow(/failed with 4:\nnope/);
