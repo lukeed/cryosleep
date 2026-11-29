@@ -2,7 +2,7 @@ import * as intercom from "@cryosleep/intercom";
 import * as shuttle from "@cryosleep/shuttle";
 
 import type { Client, Host, Machine } from "@cryosleep/intercom";
-import type { Pod } from "@cryosleep/pod";
+import type { Manifest, Pod } from "@cryosleep/pod";
 import type { Machine as Freezable } from "@cryosleep/shuttle";
 import type { Room } from "./room";
 
@@ -11,6 +11,8 @@ export type Hosted = Machine & Freezable;
 export type Hosting = {
 	vm: Hosted;
 	host: Host;
+	/** The distro the machine runs, when it came from a pod that named one. */
+	distro?: Manifest.Distro;
 	/** Stops sharing; the machine keeps running. */
 	stop(): Promise<void>;
 };
@@ -48,20 +50,25 @@ export function serve(
 }
 
 /**
- * Hands the machine to peer `to`: freezes it, sends the pod encrypted with the room secret, then passes the host role.
- * @example await bridge.handoff(room, hosting, nextPeer);
+ * Hands the machine to peer `to`: freezes it, sends the pod encrypted with the room secret, then passes the host role. A machine that booted from a distro needs its `distro` (a handed-over one already knows it), or the pod cannot resume.
+ * @example await bridge.handoff(room, hosting, nextPeer, { distro });
  */
 export async function handoff(
 	room: Room,
 	hosting: Hosting,
 	to: string,
-	progress?: (sent: number, total: number) => void,
+	options: {
+		distro?: Manifest.Distro;
+		progress?: (sent: number, total: number) => void;
+	} = {},
 ): Promise<void> {
 	await hosting.stop();
-	let p = await shuttle.suspend(hosting.vm);
+	let p = await shuttle.suspend(hosting.vm, {
+		distro: options.distro ?? hosting.distro,
+	});
 	await shuttle.transmit(p, await room.peer(to).channel("shuttle"), {
 		key: room.secret,
-		progress,
+		progress: options.progress,
 	});
 	room.handoff(to);
 }
@@ -87,7 +94,7 @@ export function follow(
 			progress: options.progress,
 		});
 		let vm = await options.resume(p);
-		let hosting = serve(room, vm);
+		let hosting = { ...serve(room, vm), distro: p.manifest.distro };
 		await hosting.host.adopt(p.manifest.sessions);
 		options.hosting(hosting);
 	};
