@@ -1,6 +1,13 @@
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="brand/readme-header-light.svg" />
+    <img src="brand/readme-header.svg" alt="cryosleep: a real VM in a tab" width="640" />
+  </picture>
+</div>
+
 # cryosleep
 
-> A running Linux machine is a file you can send.
+> A real VM in a tab.
 
 cryosleep boots a real Linux machine in your browser (or Node), then lets you freeze it _mid-whatever_ into an encrypted pod. Send the pod as a link, move it to another device, or put a crew on the same machine. It's all built on [unkernel](https://github.com/pithings/unkernel), a real Linux kernel compiled to WebAssembly.
 
