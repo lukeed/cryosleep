@@ -7,7 +7,7 @@ Running Linux machines (unkernel, in the browser or Node) that freeze into encry
 Before every commit:
 
 1. `bun fmt --check` passes.
-2. Type checks pass: `bun check`, `bun check -p apps/api`, `bun check -p apps/egress`, `bun check -p apps/web`, `bun check -p apps/web/tsconfig.worker.json`.
+2. Type checks pass: `bun check`, `bun check -p apps/api`, `bun check -p apps/tcp`, `bun check -p apps/web`, `bun check -p apps/web/tsconfig.worker.json`.
 3. `bun run build` passes.
 4. `bun test` passes. It boots real VMs, runs the API in Miniflare, and drives headless Chromium (`bunx playwright install chromium` once). About a minute.
 
@@ -41,5 +41,5 @@ Not yet deployed. It needs, once:
 - A D1 database `cryosleep` (put its id in `apps/api/wrangler.jsonc`), then `bunx wrangler d1 migrations apply cryosleep --remote`.
 - A GitHub OAuth app with device flow enabled, callback `https://api.cryosleep.dev/auth/github/callback`. Set `GITHUB_CLIENT_ID` in `apps/api/wrangler.jsonc`.
 - Secrets on the API worker: `TOKEN_SECRET`, `GITHUB_CLIENT_SECRET`, `TURNSTILE_SECRET`, and optionally `TURN_KEY_ID` and `TURN_KEY_TOKEN`.
-- The egress worker (`apps/egress`, `egress.cryosleep.dev`): the same D1 database id in its `wrangler.jsonc`, and the same `TOKEN_SECRET` as the API worker.
+- The TCP worker (`apps/tcp`, `tcp.cryosleep.dev`): the same D1 database id in its `wrangler.jsonc`, and the same `TOKEN_SECRET` as the API worker.
 - `VITE_TURNSTILE_SITE` for the web build.

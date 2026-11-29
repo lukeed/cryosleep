@@ -1,6 +1,6 @@
 {
   "private": true,
-  "name": "@cryosleep/egress",
+  "name": "@cryosleep/tcp",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",

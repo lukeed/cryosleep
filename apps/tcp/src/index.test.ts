@@ -100,7 +100,7 @@ async function usage(
 	return 0;
 }
 
-describe("egress", () => {
+describe("tcp", () => {
 	test("needs a signed-in user's access token", async () => {
 		let { url } = await start(true);
 		await expect(wisp.connect(url)).rejects.toMatchObject({
@@ -126,15 +126,15 @@ describe("egress", () => {
 		let c = await wisp.connect(url, {
 			auth: { user: "t", password: await token() },
 		});
-		expect(c.motd).toBe("cryosleep egress: ports 22, 80, 443, 1 GB a day");
+		expect(c.motd).toBe("cryosleep tcp: ports 22, 80, 443, 1 GB a day");
 		let s = c.tcp("127.0.0.1", port);
 		let reader = s.readable.getReader();
 		await s.writable.getWriter().write(new TextEncoder().encode("hello"));
 		expect(new TextDecoder().decode((await reader.read()).value)).toBe("hello");
 		c.close();
 		await c.closed;
-		expect(await usage(db, "egress:gh:42")).toBe(10);
-		expect(await usage(db, "egress")).toBe(10);
+		expect(await usage(db, "tcp:gh:42")).toBe(10);
+		expect(await usage(db, "tcp")).toBe(10);
 	});
 
 	test("stops a stream at the daily quota", async () => {
@@ -143,11 +143,7 @@ describe("egress", () => {
 			.prepare(
 				"INSERT INTO usage (key, day, count, bytes) VALUES (?1, ?2, 0, ?3)",
 			)
-			.bind(
-				"egress:gh:7",
-				limits.today(),
-				limits.LIMITS.free.egressPerDay - 100,
-			)
+			.bind("tcp:gh:7", limits.today(), limits.LIMITS.free.tcpPerDay - 100)
 			.run();
 		let c = await wisp.connect(url, {
 			auth: { user: "t", password: await token("7") },

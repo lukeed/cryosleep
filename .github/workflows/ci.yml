@@ -41,7 +41,7 @@ jobs:
       - run: bun fmt --check
       - run: bun check
       - run: bun check -p apps/api
-      - run: bun check -p apps/egress
+      - run: bun check -p apps/tcp
       - run: bun check -p apps/web
       - run: bun check -p apps/web/tsconfig.worker.json
       - run: bun run build

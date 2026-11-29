@@ -27,7 +27,7 @@ function add(
 }
 
 /**
- * Wisp egress for machines in the browser: signed-in users only (Wisp v2 password: any user name, the access token as the password), to public hosts on ports 22, 80 and 443, within a daily byte quota.
+ * TCP over Wisp for machines in the browser: signed-in users only (Wisp v2 password: any user name, the access token as the password), to public hosts on ports 22, 80 and 443, within a daily byte quota.
  */
 export default {
 	fetch(request, env, ctx): Response {
@@ -53,21 +53,21 @@ export default {
 			used += n;
 			let key = owner;
 			ctx.waitUntil(
-				env.DB.batch([add(env, key, day, n), add(env, "egress", day, n)])
+				env.DB.batch([add(env, key, day, n), add(env, "tcp", day, n)])
 					.then(([mine, all]) => {
 						let total = mine?.results[0];
 						if (total && typeof total === "object" && "bytes" in total)
 							used = Math.max(used, Number(total.bytes));
 						let global = all?.results[0];
 						if (global && typeof global === "object" && "bytes" in global)
-							if (Number(global.bytes) >= limits.EGRESS_BUDGET) allowed = used;
+							if (Number(global.bytes) >= limits.TCP_BUDGET) allowed = used;
 					})
-					.catch((err) => console.error("egress: saving usage failed", err)),
+					.catch((err) => console.error("tcp: saving usage failed", err)),
 			);
 		};
 
 		return workers.handle(request, {
-			motd: `cryosleep egress: ports ${[...PORTS].join(", ")}, ${limits.LIMITS.free.egressPerDay / 1024 ** 3} GB a day`,
+			motd: `cryosleep tcp: ports ${[...PORTS].join(", ")}, ${limits.LIMITS.free.tcpPerDay / 1024 ** 3} GB a day`,
 			streams: 32,
 			local: dev,
 			auth: {
@@ -78,16 +78,15 @@ export default {
 						return false;
 					}
 					if (claims.plan !== "free") return false;
-					owner = `egress:gh:${claims.sub}`;
+					owner = `tcp:gh:${claims.sub}`;
 					let rows = await env.DB.prepare(
-						"SELECT key, bytes FROM usage WHERE day = ?1 AND key IN (?2, 'egress')",
+						"SELECT key, bytes FROM usage WHERE day = ?1 AND key IN (?2, 'tcp')",
 					)
 						.bind(day, owner)
 						.all<{ key: string; bytes: number }>();
 					used = rows.results.find((r) => r.key === owner)?.bytes ?? 0;
-					let all = rows.results.find((r) => r.key === "egress")?.bytes ?? 0;
-					allowed =
-						all < limits.EGRESS_BUDGET ? limits.LIMITS.free.egressPerDay : 0;
+					let all = rows.results.find((r) => r.key === "tcp")?.bytes ?? 0;
+					allowed = all < limits.TCP_BUDGET ? limits.LIMITS.free.tcpPerDay : 0;
 					return true;
 				},
 			},

@@ -1,9 +1,9 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "cryosleep-egress",
+	"name": "cryosleep-tcp",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-11-20",
-	"routes": [{ "pattern": "egress.cryosleep.dev", "custom_domain": true }],
+	"routes": [{ "pattern": "tcp.cryosleep.dev", "custom_domain": true }],
 	"observability": { "enabled": true },
 	"alias": {
 		"@cryosleep/wisp/server": "../../packages/wisp/src/server.ts",

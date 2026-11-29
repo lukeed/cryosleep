@@ -21,8 +21,8 @@
         "wrangler": "4.169.0",
       },
     },
-    "apps/egress": {
-      "name": "@cryosleep/egress",
+    "apps/tcp": {
+      "name": "@cryosleep/tcp",
       "dependencies": {
         "@cryosleep/wisp": "workspace:*",
       },
@@ -231,8 +231,6 @@
 
     "@cryosleep/bridge": ["@cryosleep/bridge@workspace:packages/bridge"],
 
-    "@cryosleep/egress": ["@cryosleep/egress@workspace:apps/egress"],
-
     "@cryosleep/intercom": ["@cryosleep/intercom@workspace:packages/intercom"],
 
     "@cryosleep/pod": ["@cryosleep/pod@workspace:packages/pod"],
@@ -240,6 +238,8 @@
     "@cryosleep/preflight": ["@cryosleep/preflight@workspace:packages/preflight"],
 
     "@cryosleep/shuttle": ["@cryosleep/shuttle@workspace:packages/shuttle"],
+
+    "@cryosleep/tcp": ["@cryosleep/tcp@workspace:apps/tcp"],
 
     "@cryosleep/web": ["@cryosleep/web@workspace:apps/web"],
 
