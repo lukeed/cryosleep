@@ -8,7 +8,8 @@
 	"vars": {
 		"WEB_ORIGIN": "https://cryosleep.dev",
 		"API_ORIGIN": "https://api.cryosleep.dev",
-		"GITHUB_CLIENT_ID": "",
+		"GITHUB_CLIENT_ID": "Iv23liAHKuyCIcfzjgUj",
+		"GITHUB_APP_ID": "5982994",
 	},
 	"r2_buckets": [{ "binding": "PODS", "bucket_name": "cryosleep-pods" }],
 	"d1_databases": [

@@ -6,7 +6,13 @@ export type Env = {
 	ROOMS: DurableObjectNamespace<Room>;
 	WEB_ORIGIN: string;
 	API_ORIGIN: string;
+	/** The "cryosleep.dev" GitHub App: sign-in (web and device flow) and, later, pull requests. */
 	GITHUB_CLIENT_ID: string;
+	GITHUB_APP_ID?: string;
+	/** The app's private key (PEM), to act as the app on repositories that install it. */
+	GITHUB_APP_KEY?: string;
+	/** Signs the app's webhook deliveries. */
+	GITHUB_WEBHOOK_SECRET?: string;
 	GITHUB_CLIENT_SECRET: string;
 	/** HMAC key for access, upload and OAuth state tokens. */
 	TOKEN_SECRET: string;

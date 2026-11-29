@@ -52,9 +52,9 @@ Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosl
 
 Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, not by CI:
 
-- API: `TOKEN_SECRET`, `TURNSTILE_SECRET`, `GITHUB_CLIENT_SECRET`, and optionally `TURN_KEY_ID` and `TURN_KEY_TOKEN`.
+- API: `TOKEN_SECRET`, `TURNSTILE_SECRET`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_KEY`, `GITHUB_WEBHOOK_SECRET`, and optionally `TURN_KEY_ID` and `TURN_KEY_TOKEN`.
 - TCP: the same `TOKEN_SECRET` as the API.
 
-The owner still has to create the GitHub OAuth app (device flow on, callback `https://api.cryosleep.dev/auth/github/callback`): its client id goes in `GITHUB_CLIENT_ID` in `apps/api/wrangler.jsonc`, its secret in the API's `GITHUB_CLIENT_SECRET`. Until then, sign-in does not work.
+Sign-in uses the GitHub App "cryosleep.dev" (https://github.com/apps/cryosleep-dev, owned by lukeed; "cryosleep" is a GitHub account's name). Its client id and app id are in `apps/api/wrangler.jsonc`; the API holds `GITHUB_CLIENT_SECRET`, `GITHUB_APP_KEY` (its private key) and `GITHUB_WEBHOOK_SECRET` as secrets. It asks for metadata and contents read, pull requests and checks write, and the `pull_request` event; its webhook (`https://api.cryosleep.dev/github/webhook`) is off until that endpoint exists. Device flow, the logo (`apps/web/public/brand/app-icon.png`) and the badge color are set in the app's settings page: GitHub has no API for them. A lost private key is replaced by generating a new one there.
 
 The web worker serves `/distros/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs both images from its release uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<name>.erofs --file <path> --remote`, for `alpine` and `debian`.
