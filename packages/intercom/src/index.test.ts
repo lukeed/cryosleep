@@ -149,6 +149,19 @@ describe("intercom", () => {
 		expect(changes.at(-1)).toBe(0);
 	});
 
+	test("a viewer that stopped reading still hears the shell end, without errors", async () => {
+		let h = intercom.host(await machine());
+		let alice = await viewer(h, "alice");
+		let bob = await viewer(h, "bob");
+		let a = await alice.open({ cols: 80, rows: 24 });
+		let b = await bob.open({ cols: 80, rows: 24, session: a.id });
+		reader(a);
+		await b.output.cancel();
+		a.write("echo after-cancel; exit 2\n");
+		expect(await a.ended).toEqual({ type: "exit", code: 2 });
+		expect(await b.ended).toEqual({ type: "exit", code: 2 });
+	});
+
 	test("rejects bad requests and ignores junk", async () => {
 		let h = intercom.host(await machine(), { limit: 1 });
 		let [a, b] = intercom.pair();

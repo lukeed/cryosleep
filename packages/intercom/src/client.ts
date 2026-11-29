@@ -90,6 +90,9 @@ export function client(
 			start(c) {
 				controller = c;
 			},
+			cancel() {
+				controller = undefined;
+			},
 		});
 		let done = false;
 		let end = (result: Ended) => {
