@@ -710,17 +710,39 @@ footer {
 }
 
 .net-status {
-	margin-right: 10px;
-	padding: 0 4px;
-	border: 0;
+	height: 28px;
+	margin-right: 8px;
+	padding: 0 8px 0 10px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
 	background: none;
 	white-space: nowrap;
 	cursor: pointer;
+	transition:
+		background var(--t-hover) ease-out,
+		border-color var(--t-hover) ease-out,
+		color var(--t-hover) ease-out;
 }
 
-.net-status:hover,
-.net-status[aria-expanded="true"] {
+.net-status:hover {
+	border-color: var(--frost);
+	background: rgba(143, 227, 240, 0.06);
 	color: var(--ice);
+}
+
+.net-status[aria-expanded="true"] {
+	border-color: var(--frost-dim);
+	background: rgba(143, 227, 240, 0.1);
+	color: var(--ice);
+}
+
+.net-status .chevron {
+	flex: none;
+	transition: transform var(--t-in) ease-out;
+}
+
+.net-status[aria-expanded="true"] .chevron {
+	transform: rotate(180deg);
 }
 
 .led[data-state="blocked"] {
@@ -887,6 +909,14 @@ footer {
 }
 
 @container (max-width: 480px) {
+	.bar-actions .button {
+		padding: 0 9px;
+	}
+
+	.net-status {
+		margin-right: 2px;
+	}
+
 	.drawer {
 		grid-template-columns: 1fr;
 		grid-template-rows: none;

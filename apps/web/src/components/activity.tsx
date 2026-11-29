@@ -63,6 +63,11 @@ export function NetStatus(props: {
 			class="status net-status"
 			type="button"
 			aria-expanded={props.open ? "true" : "false"}
+			title={
+				props.open
+					? "Hide what this machine does"
+					: "Show what this machine does"
+			}
 			onClick={() => props.onToggle()}
 		>
 			<span
@@ -79,6 +84,20 @@ export function NetStatus(props: {
 			/>
 			<span class="wide">{text().lead}</span>
 			{text().rest}
+			<svg
+				class="chevron"
+				width="10"
+				height="10"
+				viewBox="0 0 10 10"
+				aria-hidden="true"
+			>
+				<path
+					d="M2 6.5 5 3.5l3 3"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.5"
+				/>
+			</svg>
 		</button>
 	);
 }
