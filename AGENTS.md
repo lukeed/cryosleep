@@ -36,11 +36,19 @@ The web app is Solid 2.0. `onSettled` returns its cleanup function (`onCleanup` 
 
 ## Deploy
 
-Not yet deployed. It needs, once:
+Not yet deployed. Wrangler is signed in to the "Luke Edwards" account, which has no cryosleep Workers yet. It needs, once:
 
-- R2 buckets `cryosleep-pods` and `cryosleep-distros` (upload `debian.erofs` from the unkernel release to the second).
-- A D1 database `cryosleep` (put its id in `apps/api/wrangler.jsonc`), then `bunx wrangler d1 migrations apply cryosleep --remote`.
-- A GitHub OAuth app with device flow enabled, callback `https://api.cryosleep.dev/auth/github/callback`. Set `GITHUB_CLIENT_ID` in `apps/api/wrangler.jsonc`.
-- Secrets on the API worker: `TOKEN_SECRET`, `GITHUB_CLIENT_SECRET`, `TURNSTILE_SECRET`, and optionally `TURN_KEY_ID` and `TURN_KEY_TOKEN`.
-- The TCP worker (`apps/tcp`, `tcp.cryosleep.dev`): the same D1 database id in its `wrangler.jsonc`, and the same `TOKEN_SECRET` as the API worker.
-- `VITE_TURNSTILE_SITE` for the web build.
+The owner does these:
+
+- Add the `cryosleep.dev` zone to the Cloudflare account.
+- Create a GitHub OAuth app with device flow enabled, callback `https://api.cryosleep.dev/auth/github/callback`. Its client id goes in `GITHUB_CLIENT_ID` in `apps/api/wrangler.jsonc`; its secret is the API's `GITHUB_CLIENT_SECRET`.
+- Create a Turnstile widget for `cryosleep.dev`, in the dashboard or after `bunx wrangler login` refreshes the token (it lacks `challenge-widgets.write`). The site key is `VITE_TURNSTILE_SITE` for the web build; the secret is the API's `TURNSTILE_SECRET`.
+- Optionally, a Cloudflare Realtime TURN key: the API's `TURN_KEY_ID` and `TURN_KEY_TOKEN`.
+
+An agent can do these, once the owner says go:
+
+- D1 database `cryosleep`: put its id in `apps/api/wrangler.jsonc` and `apps/tcp/wrangler.jsonc`, then `bunx wrangler d1 migrations apply cryosleep --remote` in `apps/api`.
+- R2 buckets `cryosleep-pods` and `cryosleep-distros`; upload `debian.erofs` from the unkernel release to the second.
+- A random `TOKEN_SECRET`, set on both the API and the TCP worker.
+- The API's other secrets from the owner's steps above.
+- Deploy `apps/api` (`api.cryosleep.dev`), `apps/tcp` (`tcp.cryosleep.dev`) and `apps/web` (`cryosleep.dev`, `bun run build` first).
