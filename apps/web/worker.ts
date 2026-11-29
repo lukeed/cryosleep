@@ -50,6 +50,10 @@ async function scrubbed(request: Request): Promise<Request | undefined> {
 }
 
 const DISTRO = /^\/distros\/([a-z0-9]+\.(?:erofs|ext4))$/;
+/** A demo pod; its name carries a hash of its bytes, so it never changes. */
+const DEMO = /^\/demos\/([a-z]+-[0-9a-f]{16}\.pod)$/;
+const HOUR = "public, max-age=3600, must-revalidate";
+const FOREVER = "public, max-age=31536000, immutable";
 
 type Card = { title: string; description: string; image: string };
 
@@ -61,6 +65,22 @@ const CARDS: { pattern: RegExp; card: Card }[] = [
 			title: "Someone sent you a machine",
 			description: "It thaws in your browser, exactly as it was frozen.",
 			image: "/og/pod.png",
+		},
+	},
+	{
+		pattern: /^\/d\/[a-z]+$/,
+		card: {
+			title: "A demo machine, ready to thaw",
+			description: "It thaws in your browser, mid-command. No install.",
+			image: "/og/pod.png",
+		},
+	},
+	{
+		pattern: /^\/crew$/,
+		card: {
+			title: "Two seats, one machine",
+			description: "Share a running machine's terminals, live, peer to peer.",
+			image: "/og/room.png",
 		},
 	},
 	{
@@ -106,6 +126,44 @@ async function preview(
 		.transform(page);
 }
 
+/** `key` from R2, in the range the request asks for, or undefined when it is not there. */
+async function stored(
+	request: Request,
+	env: Env,
+	key: string,
+	cache: string,
+): Promise<Response | undefined> {
+	let object = await env.DISTROS.get(key, {
+		range: request.headers,
+		onlyIf: request.headers,
+	});
+	if (!object) return;
+	let headers = new Headers({
+		"content-type": "application/octet-stream",
+		"accept-ranges": "bytes",
+		etag: object.httpEtag,
+		"cache-control": cache,
+	});
+	if (!("body" in object))
+		return new Response(null, {
+			status: request.headers.has("if-match") ? 412 : 304,
+			headers,
+		});
+	let range = object.range;
+	if (range && "offset" in range && request.headers.has("range")) {
+		let start = range.offset ?? 0;
+		let length = range.length ?? object.size - start;
+		headers.set(
+			"content-range",
+			`bytes ${start}-${start + length - 1}/${object.size}`,
+		);
+		headers.set("content-length", String(length));
+		return new Response(object.body, { status: 206, headers });
+	}
+	headers.set("content-length", String(object.size));
+	return new Response(object.body, { headers });
+}
+
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		let path = new URL(request.url).pathname;
@@ -122,43 +180,21 @@ export default {
 		let card = CARDS.find((c) => c.pattern.test(path))?.card;
 		if (card && (request.method === "GET" || request.method === "HEAD"))
 			return preview(request, env, card);
-		let name = DISTRO.exec(path)?.[1];
-		if (!name || (request.method !== "GET" && request.method !== "HEAD"))
+		if (request.method !== "GET" && request.method !== "HEAD")
 			return env.ASSETS.fetch(request);
-		let object = await env.DISTROS.get(name, {
-			range: request.headers,
-			onlyIf: request.headers,
-		});
-		if (!object) {
-			let asset = await env.ASSETS.fetch(request);
-			let html = asset.headers.get("content-type")?.startsWith("text/html");
-			return asset.ok && !html
-				? asset
-				: new Response("No such distro", { status: 404 });
+		let demo = DEMO.exec(path)?.[1];
+		if (demo) {
+			let found = await stored(request, env, `demos/${demo}`, FOREVER);
+			return found ?? new Response("No such demo", { status: 404 });
 		}
-		let headers = new Headers({
-			"content-type": "application/octet-stream",
-			"accept-ranges": "bytes",
-			etag: object.httpEtag,
-			"cache-control": "public, max-age=3600, must-revalidate",
-		});
-		if (!("body" in object))
-			return new Response(null, {
-				status: request.headers.has("if-match") ? 412 : 304,
-				headers,
-			});
-		let range = object.range;
-		if (range && "offset" in range && request.headers.has("range")) {
-			let start = range.offset ?? 0;
-			let length = range.length ?? object.size - start;
-			headers.set(
-				"content-range",
-				`bytes ${start}-${start + length - 1}/${object.size}`,
-			);
-			headers.set("content-length", String(length));
-			return new Response(object.body, { status: 206, headers });
-		}
-		headers.set("content-length", String(object.size));
-		return new Response(object.body, { headers });
+		let name = DISTRO.exec(path)?.[1];
+		if (!name) return env.ASSETS.fetch(request);
+		let found = await stored(request, env, name, HOUR);
+		if (found) return found;
+		let asset = await env.ASSETS.fetch(request);
+		let html = asset.headers.get("content-type")?.startsWith("text/html");
+		return asset.ok && !html
+			? asset
+			: new Response("No such distro", { status: 404 });
 	},
 } satisfies ExportedHandler<Env>;

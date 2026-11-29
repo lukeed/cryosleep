@@ -50,7 +50,15 @@ beforeAll(async () => {
 			assets: {
 				directory: dir,
 				binding: "ASSETS",
-				run_worker_first: ["/distros/*", "/b/*", "/r", "/e"],
+				run_worker_first: [
+					"/distros/*",
+					"/demos/*",
+					"/b/*",
+					"/d/*",
+					"/r",
+					"/crew",
+					"/e",
+				],
 				routerConfig: { has_user_worker: true },
 				assetConfig: { not_found_handling: "single-page-application" },
 			},
@@ -114,6 +122,39 @@ describe("web worker", () => {
 		let missing = await mf.dispatchFetch(`${base}/distros/debian.erofs`);
 		expect(missing.status).toBe(404);
 		expect(await missing.text()).toBe("No such distro");
+	});
+
+	test("serves demo pods from R2 in ranges, cached for good, and their pages with a preview", async () => {
+		let bucket = await mf.getR2Bucket("DISTROS");
+		await bucket.put(
+			"demos/pod-0123456789abcdef.pod",
+			Uint8Array.from({ length: 2048 }, (_, i) => i % 251),
+		);
+		let part = await mf.dispatchFetch(
+			`${base}/demos/pod-0123456789abcdef.pod`,
+			{
+				headers: { range: "bytes=10-19" },
+			},
+		);
+		expect(part.status).toBe(206);
+		expect(part.headers.get("content-range")).toBe("bytes 10-19/2048");
+		expect(part.headers.get("cache-control")).toContain("immutable");
+		expect([...new Uint8Array(await part.arrayBuffer())][0]).toBe(10);
+
+		let missing = await mf.dispatchFetch(
+			`${base}/demos/pod-fedcba9876543210.pod`,
+		);
+		expect(missing.status).toBe(404);
+		expect(await missing.text()).toBe("No such demo");
+		let odd = await mf.dispatchFetch(`${base}/demos/../alpine.erofs`);
+		expect(odd.headers.get("content-type")).not.toBe(
+			"application/octet-stream",
+		);
+
+		let page = await (await mf.dispatchFetch(`${base}/d/blackbox`)).text();
+		expect(meta(page, "og:title")).toBe("A demo machine, ready to thaw");
+		let crew = await (await mf.dispatchFetch(`${base}/crew`)).text();
+		expect(meta(crew, "og:title")).toBe("Two seats, one machine");
 	});
 
 	test("forwards analytics events to crowne with the site's key, from its own path", async () => {
