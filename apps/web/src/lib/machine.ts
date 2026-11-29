@@ -32,6 +32,31 @@ export function distro(): Manifest.Distro {
 	};
 }
 
+/** The first file a curious visitor reads, wrapped for a narrow terminal. */
+const README = `cryosleep: a real Linux machine,
+running in this browser tab.
+
+Try:
+  uname -a       what it runs
+  ls /           look around
+  vi notes.txt   make something
+
+The bar above the terminal:
+  Share    freeze a copy as a link
+  Invite   let others use these
+           terminals with you
+  Move     stop it here, and go on
+           wherever you open the link
+
+Network: on when you are signed in
+(git, apk and curl on ports 22, 80
+and 443), off when you are not.
+
+Closing or reloading the tab ends
+the machine, unless you froze or
+moved it first.
+`;
+
 /** A machine and what its network does, when it has one. */
 export type Booted = { vm: KernelInstance; activity: Activity | undefined };
 
@@ -75,7 +100,7 @@ export async function boot(
 		net: link?.device,
 	});
 	stage("waking alpine");
-	await vm.exec("true");
+	await vm.exec("sh", ["-c", "cat > ~/README"], { input: README });
 	return { vm, activity: link?.activity };
 }
 
