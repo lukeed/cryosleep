@@ -5,9 +5,68 @@ type Env = {
 
 const DISTRO = /^\/distros\/([a-z0-9]+\.(?:erofs|ext4))$/;
 
+type Card = { title: string; description: string; image: string };
+
+/** The link preview for pages people share. A pod link says nothing about the pod: its key never reaches the server. */
+const CARDS: { pattern: RegExp; card: Card }[] = [
+	{
+		pattern: /^\/b\/[\w-]+$/,
+		card: {
+			title: "Someone sent you a machine",
+			description: "It thaws in your browser, exactly as it was frozen.",
+			image: "/og/pod.png",
+		},
+	},
+	{
+		pattern: /^\/r$/,
+		card: {
+			title: "You are invited aboard",
+			description: "Share a running machine's terminals, live, peer to peer.",
+			image: "/og/room.png",
+		},
+	},
+];
+
+/** The app's page with its link preview tags set to `card`. */
+async function preview(
+	request: Request,
+	env: Env,
+	card: Card,
+): Promise<Response> {
+	let page = await env.ASSETS.fetch(new URL("/", request.url));
+	let url = new URL(request.url);
+	url.hash = "";
+	url.search = "";
+	let image = new URL(card.image, request.url).href;
+	let set = (value: string) => ({
+		element: (e: Element) => void e.setAttribute("content", value),
+	});
+	return new HTMLRewriter()
+		.on("title", {
+			element: (e) => void e.setInnerContent(`${card.title} · cryosleep`),
+		})
+		.on('meta[name="description"]', set(card.description))
+		.on('meta[property="og:url"]', set(url.href))
+		.on(
+			'meta[property="og:title"], meta[name="twitter:title"]',
+			set(card.title),
+		)
+		.on(
+			'meta[property="og:description"], meta[name="twitter:description"]',
+			set(card.description),
+		)
+		.on('meta[property="og:image"], meta[name="twitter:image"]', set(image))
+		.on('meta[property="og:image:alt"]', set(card.title))
+		.transform(page);
+}
+
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
-		let name = DISTRO.exec(new URL(request.url).pathname)?.[1];
+		let path = new URL(request.url).pathname;
+		let card = CARDS.find((c) => c.pattern.test(path))?.card;
+		if (card && (request.method === "GET" || request.method === "HEAD"))
+			return preview(request, env, card);
+		let name = DISTRO.exec(path)?.[1];
 		if (!name || (request.method !== "GET" && request.method !== "HEAD"))
 			return env.ASSETS.fetch(request);
 		let object = await env.DISTROS.get(name, {

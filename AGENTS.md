@@ -34,6 +34,10 @@ The web app is Solid 2.0. `onSettled` returns its cleanup function (`onCleanup` 
 - Web: `bun run --cwd apps/web assets` once, then `VITE_API=http://127.0.0.1:8799 VITE_TCP=ws://127.0.0.1:8798/ bunx vite --host 127.0.0.1` in `apps/web`. Machines get a network only when you are signed in when they boot.
 - Use `127.0.0.1`, not `localhost`: wrangler can bind one address family and the browser try the other.
 
+## Link previews
+
+`apps/web/public/og/` holds the Open Graph cards: `site.png` for every page, `pod.png` for `/b/…` links and `room.png` for `/r`. `bun run --cwd apps/web og` renders them from `apps/web/og.ts` with Playwright's Chromium, the site fonts and the pixel art in `public/brand`; its output is committed. The web worker rewrites the meta tags for `/b/*` and `/r` (`run_worker_first` in `apps/web/wrangler.jsonc`). A pod link's preview never describes the pod: its key stays in the fragment.
+
 ## Deploy
 
 A push to `main` deploys: `.github/workflows/ci.yml` runs Verify, then builds the web app, applies D1 migrations and runs `wrangler deploy` for `apps/api` (`api.cryosleep.dev`), `apps/tcp` (`tcp.cryosleep.dev`) and `apps/web` (`cryosleep.dev`). `mise.toml` pins bun and Node for CI, and `mise.lock` holds their checksums: after a pin change, run `mise lock --platform linux-x64,macos-arm64`.

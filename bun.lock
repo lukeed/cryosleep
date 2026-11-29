@@ -55,6 +55,7 @@
       "devDependencies": {
         "@cloudflare/workers-types": "5.20261128.1",
         "babel-preset-solid": "2.0.0-rc.2",
+        "miniflare": "5.20261127.0-beta",
         "playwright": "1.65.1",
         "vite": "8.4.0",
         "vite-plugin-solid": "3.0.0-next.27",

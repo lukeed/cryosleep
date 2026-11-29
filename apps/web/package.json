@@ -6,7 +6,8 @@
     "dev": "vite",
     "assets": "bun assets.ts",
     "build": "bun assets.ts && vite build",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "og": "bun og.ts"
   },
   "dependencies": {
     "@cryosleep/blackbox": "workspace:*",
@@ -32,6 +33,7 @@
     "vite-plugin-solid": "3.0.0-next.27",
     "wrangler": "4.169.0",
     "playwright": "1.65.1",
-    "@cloudflare/workers-types": "5.20261128.1"
+    "@cloudflare/workers-types": "5.20261128.1",
+    "miniflare": "5.20261127.0-beta"
   }
 }

@@ -1,0 +1,108 @@
+import {
+	afterAll,
+	beforeAll,
+	describe,
+	expect,
+	setDefaultTimeout,
+	test,
+} from "bun:test";
+import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+
+setDefaultTimeout(60_000);
+
+let root = join(import.meta.dir, "..");
+let dir = "";
+let mf: Miniflare;
+let base = "";
+
+beforeAll(async () => {
+	dir = await mkdtemp(join(tmpdir(), "cryosleep-web-worker-"));
+	await cp(join(root, "index.html"), join(dir, "index.html"));
+	await mkdir(join(dir, "distros"));
+	await writeFile(join(dir, "distros/local.erofs"), new Uint8Array(64));
+	let built = await Bun.build({
+		entrypoints: [join(root, "worker.ts")],
+		target: "browser",
+		format: "esm",
+	});
+	if (!built.success)
+		throw new AggregateError(built.logs, "Worker build failed");
+	mf = new Miniflare(
+		convertV4MiniflareOptions({
+			modules: true,
+			script: await built.outputs[0]!.text(),
+			compatibilityDate: "2026-11-20",
+			r2Buckets: ["DISTROS"],
+			assets: {
+				directory: dir,
+				binding: "ASSETS",
+				run_worker_first: ["/distros/*", "/b/*", "/r"],
+				routerConfig: { has_user_worker: true },
+				assetConfig: { not_found_handling: "single-page-application" },
+			},
+		}),
+	);
+	base = String(await mf.ready).replace(/\/$/, "");
+	let bucket = await mf.getR2Bucket("DISTROS");
+	await bucket.put(
+		"alpine.erofs",
+		Uint8Array.from({ length: 4096 }, (_, i) => i % 256),
+	);
+});
+
+afterAll(async () => {
+	await mf?.dispose();
+	if (dir) await rm(dir, { recursive: true, force: true });
+});
+
+function meta(html: string, key: string): string | undefined {
+	let m = new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)"`).exec(
+		html,
+	);
+	return m?.[1];
+}
+
+describe("web worker", () => {
+	test("gives pod and invite links their own preview, and leaves the rest alone", async () => {
+		let pod = await (
+			await mf.dispatchFetch(`${base}/b/abcdefghijklmnopqrstuv`)
+		).text();
+		expect(meta(pod, "og:title")).toBe("Someone sent you a machine");
+		expect(meta(pod, "twitter:image")).toBe(`${base}/og/pod.png`);
+		expect(meta(pod, "og:url")).toBe(`${base}/b/abcdefghijklmnopqrstuv`);
+		expect(pod).toContain(
+			"<title>Someone sent you a machine · cryosleep</title>",
+		);
+
+		let room = await (await mf.dispatchFetch(`${base}/r`)).text();
+		expect(meta(room, "og:title")).toBe("You are invited aboard");
+		expect(meta(room, "og:image")).toBe(`${base}/og/room.png`);
+
+		let home = await (await mf.dispatchFetch(`${base}/`)).text();
+		expect(meta(home, "og:title")).toBe("A real VM in a tab");
+		expect(meta(home, "og:image")).toBe("https://cryosleep.dev/og/site.png");
+	});
+
+	test("serves distro images from R2 in ranges, and never the app's page for a missing one", async () => {
+		let part = await mf.dispatchFetch(`${base}/distros/alpine.erofs`, {
+			headers: { range: "bytes=100-199" },
+		});
+		expect(part.status).toBe(206);
+		expect(part.headers.get("content-range")).toBe("bytes 100-199/4096");
+		expect([...new Uint8Array(await part.arrayBuffer())].slice(0, 3)).toEqual([
+			100, 101, 102,
+		]);
+
+		let local = await mf.dispatchFetch(`${base}/distros/local.erofs`);
+		expect(local.status).toBe(200);
+		expect((await local.arrayBuffer()).byteLength).toBe(64);
+
+		let missing = await mf.dispatchFetch(`${base}/distros/debian.erofs`);
+		expect(missing.status).toBe(404);
+		expect(await missing.text()).toBe("No such distro");
+	});
+});
