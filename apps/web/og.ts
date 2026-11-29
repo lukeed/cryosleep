@@ -43,6 +43,14 @@ const CARDS: Card[] = [
 
 const FONTS = "/node_modules/@fontsource";
 
+/** The square app icon: the pod mark on the hull, for GitHub and other directories. */
+const ICON = `<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0}
+body{width:512px;height:512px;display:grid;place-items:center;
+background:radial-gradient(closest-side,rgba(255,181,71,.14),transparent 70%),radial-gradient(420px 420px at 50% 40%,rgba(143,227,240,.12),transparent 70%),#071216}
+img{width:360px;height:360px;image-rendering:pixelated}
+</style></head><body><img src="/public/brand/running.svg" alt=""></body></html>`;
+
 async function html(c: Card): Promise<string> {
 	let wide = c.icon === undefined;
 	return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -74,6 +82,8 @@ let server = Bun.serve({
 	port: 0,
 	async fetch(req) {
 		let path = decodeURIComponent(new URL(req.url).pathname);
+		if (path === "/icon.html")
+			return new Response(ICON, { headers: { "content-type": "text/html" } });
 		let card = CARDS.find((c) => path === `/${c.name}.html`);
 		if (card)
 			return new Response(await html(card), {
@@ -103,5 +113,9 @@ for (let c of CARDS) {
 	await page.screenshot({ path: join(OUT, `${c.name}.png`) });
 	console.log(`~> public/og/${c.name}.png`);
 }
+let square = await browser.newPage({ viewport: { width: 512, height: 512 } });
+await square.goto(`http://127.0.0.1:${server.port}/icon.html`);
+await square.screenshot({ path: join(ROOT, "public/brand/app-icon.png") });
+console.log("~> public/brand/app-icon.png");
 await browser.close();
 void server.stop(true);
