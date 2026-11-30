@@ -22,7 +22,7 @@ const CARDS: Card[] = [
 		name: "site",
 		label: "Linux kernel · WebAssembly · no install",
 		title: "A real VM<br><em>in a tab.</em>",
-		sub: "Freeze it mid-command. Send it as a link. Thaw it on another device.",
+		sub: "Freeze it mid-command. Export it as a link. Resume it on another device.",
 		icon: "frozen",
 	},
 	{

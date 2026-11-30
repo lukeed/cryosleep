@@ -1,6 +1,6 @@
 ---
 title: Quick start
-summary: Boot a machine, freeze it into a pod, and thaw it somewhere else, from the command line or from code.
+summary: Boot a machine, freeze it into a pod, and resume it somewhere else, from the command line or from code.
 group: Start
 order: 2
 ---
@@ -49,7 +49,7 @@ let frozen = await shuttle.suspend(vm);
 let { stream, key } = await pod.seal(frozen);
 ```
 
-`stream` is the encrypted pod, and `key` opens it. Save both, or send them. To thaw it:
+`stream` is the encrypted pod, and `key` opens it. Save both, or send them. To resume it:
 
 ```ts
 let opened = await pod.open(stream, key);

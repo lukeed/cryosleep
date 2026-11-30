@@ -1,6 +1,6 @@
 ---
 title: preflight
-summary: Give every pull request a running machine with the branch already built. Reviewers thaw it and try the change instead of reading it.
+summary: Give every pull request a running machine with the branch already built. Reviewers open it and try the change instead of reading it.
 group: Packages
 order: 6
 ---
