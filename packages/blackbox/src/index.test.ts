@@ -10,6 +10,8 @@ import {
 import * as pod from "@cryosleep/pod";
 import { createKernel } from "unkernel";
 
+import type { KernelInstance, KernelSnapshot } from "unkernel";
+
 import { worker } from "../../../apps/api/src/testing";
 import * as blackbox from "./index";
 
@@ -38,13 +40,25 @@ beforeAll(async () => {
 
 afterAll(() => w.dispose());
 
+/** A stopped machine's snapshot, retried while the last command's packets are still in flight. */
+async function freeze(vm: KernelInstance): Promise<KernelSnapshot> {
+	for (let attempt = 0; ; attempt++) {
+		try {
+			return await vm.snapshot({ stop: true, dropCaches: true });
+		} catch (err) {
+			if (attempt >= 40 || !/in flight/.test(String(err))) throw err;
+			await Bun.sleep(50);
+		}
+	}
+}
+
 describe("blackbox", () => {
 	test(
 		"shares a running machine as a link that opens and resumes elsewhere",
 		async () => {
 			let vm = await createKernel({ memoryMiB: 256 });
 			await vm.exec("sh", ["-c", "echo 'bug: off by one' > /root/repro.txt"]);
-			let snapshot = await vm.snapshot({ stop: true, dropCaches: true });
+			let snapshot = await freeze(vm);
 
 			let seen: number[] = [];
 			let shared = await blackbox.share(
@@ -83,7 +97,7 @@ describe("blackbox", () => {
 		async () => {
 			let vm = await createKernel({ memoryMiB: 256 });
 			await vm.exec("sh", ["-c", "echo resumed > /root/r.txt"]);
-			let snapshot = await vm.snapshot({ stop: true });
+			let snapshot = await freeze(vm);
 			let shared = await blackbox.share(pod.create(snapshot), options);
 			let ranges: (string | null)[] = [];
 			let broken = false;
@@ -128,7 +142,7 @@ describe("blackbox", () => {
 		async () => {
 			let vm = await createKernel({ memoryMiB: 256 });
 			await vm.exec("true");
-			let snapshot = await vm.snapshot({ stop: true });
+			let snapshot = await freeze(vm);
 			let shared = await blackbox.share(pod.create(snapshot), options);
 			let wrong = `https://cryosleep.dev/b/${shared.id}#${await pod.key()}`;
 			await expect(blackbox.open(wrong, options)).rejects.toThrow();
@@ -148,7 +162,7 @@ describe("blackbox", () => {
 		async () => {
 			let vm = await createKernel({ memoryMiB: 256 });
 			await vm.exec("sh", ["-c", "echo static > /root/s.txt"]);
-			let snapshot = await vm.snapshot({ stop: true });
+			let snapshot = await freeze(vm);
 			let sealed = await pod.seal(pod.create(snapshot, { title: "demo" }));
 			let bytes = new Uint8Array(
 				await new Response(sealed.stream).arrayBuffer(),
@@ -189,7 +203,7 @@ describe("blackbox", () => {
 			let { access } = (await res.json()) as { access: string };
 			let vm = await createKernel({ memoryMiB: 256 });
 			await vm.exec("true");
-			let snapshot = await vm.snapshot({ stop: true });
+			let snapshot = await freeze(vm);
 			let mine = await blackbox.share(pod.create(snapshot), {
 				...options,
 				turnstile: undefined,
