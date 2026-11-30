@@ -23,6 +23,8 @@ export type Options = {
 	scrollback?: number;
 	/** The most sessions at once. @default 9 */
 	limit?: number;
+	/** How long after a viewer's last key they still count as typing, in ms. @default 1500 */
+	typing?: number;
 };
 
 export type Host = {
@@ -61,6 +63,9 @@ type Shared = {
 	scrollback: Uint8Array[];
 	kept: number;
 	viewers: Map<Viewer, number>;
+	/** Who typed last, while they still count as typing. */
+	typing: string | undefined;
+	pause: ReturnType<typeof setTimeout> | undefined;
 };
 
 const ESC = 0x1b;
@@ -129,7 +134,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
  * @example let h = intercom.host(vm); h.join(channel);
  */
 export function host(vm: Machine, options: Options = {}): Host {
-	let { scrollback = 256 * 1024, limit = 9 } = options;
+	let { scrollback = 256 * 1024, limit = 9, typing = 1500 } = options;
 	let streamsPerViewer = 16;
 	let lag = Math.max(1024 * 1024, scrollback * 2);
 	let shared = new Map<string, Shared>();
@@ -144,7 +149,21 @@ export function host(vm: Machine, options: Options = {}): Host {
 			cols: s.pty.cols,
 			rows: s.pty.rows,
 			viewers: s.viewers.size,
+			crew: [...s.viewers.keys()].map((v) => v.name),
+			typing: s.typing,
 		}));
+
+	/** Marks `name` as typing into `s`; tells everyone only when that changes. */
+	let typed = (s: Shared, name: string) => {
+		clearTimeout(s.pause);
+		s.pause = setTimeout(() => {
+			s.typing = undefined;
+			broadcast();
+		}, typing);
+		if (s.typing === name) return;
+		s.typing = name;
+		broadcast();
+	};
 
 	let refresh = (v: Viewer, stream: number) => {
 		v.stale.delete(stream);
@@ -254,6 +273,8 @@ export function host(vm: Machine, options: Options = {}): Host {
 			scrollback: [],
 			kept: 0,
 			viewers: new Map(),
+			typing: undefined,
+			pause: undefined,
 		};
 		shared.set(id, s);
 		void (async () => {
@@ -270,6 +291,7 @@ export function host(vm: Machine, options: Options = {}): Host {
 				v.streams.delete(stream);
 				v.sizes.delete(s);
 			}
+			clearTimeout(s.pause);
 			shared.delete(id);
 			broadcast();
 		});
@@ -335,7 +357,9 @@ export function host(vm: Machine, options: Options = {}): Host {
 		if (!f) return;
 		if (f.kind === Kind.Data) {
 			let s = v.streams.get(f.stream);
-			if (s) await s.pty.write(f.payload.slice());
+			if (!s) return;
+			typed(s, v.name);
+			await s.pty.write(f.payload.slice());
 			return;
 		}
 		let body = record(frame.json(f.payload));

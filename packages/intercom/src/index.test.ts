@@ -90,6 +90,32 @@ describe("intercom", () => {
 		expect(replayed).not.toContain("\x1b[6n");
 	});
 
+	test("tells everyone who is on each terminal, and who is typing", async () => {
+		let h = intercom.host(await machine(), { typing: 300 });
+		let alice = await viewer(h, "alice");
+		let bob = await viewer(h, "bob");
+		expect(bob.name).toBe("bob");
+		let a = await alice.open({ cols: 80, rows: 24 });
+		let b = await bob.open({ cols: 80, rows: 24, session: a.id });
+		reader(a);
+		reader(b);
+		let seen: intercom.Session[][] = [];
+		alice.watch((list) => seen.push(list));
+		let until = async (ok: (s: intercom.Session) => boolean) => {
+			let end = Date.now() + 5000;
+			while (!alice.sessions().some(ok)) {
+				if (Date.now() > end) throw new Error(JSON.stringify(alice.sessions()));
+				await new Promise((res) => setTimeout(res, 20));
+			}
+		};
+		await until((s) => s.crew.join() === "alice,bob");
+		b.write("e");
+		await until((s) => s.typing === "bob");
+		b.write("cho hi\n");
+		await until((s) => s.typing === undefined);
+		expect(seen.filter((l) => l[0]?.typing === "bob").length).toBeLessThan(4);
+	});
+
 	test("a viewer that falls behind skips ahead to the screen instead of queueing everything", async () => {
 		let h = intercom.host(await machine(), { scrollback: 64 * 1024 });
 		let alice = await viewer(h, "alice");

@@ -7,6 +7,10 @@ export type Session = {
 	cols: number;
 	rows: number;
 	viewers: number;
+	/** The names of everyone viewing it. */
+	crew: string[];
+	/** Who typed into it last, until they pause. */
+	typing?: string;
 };
 
 export type Ended = PtyEnd | { type: "left" };

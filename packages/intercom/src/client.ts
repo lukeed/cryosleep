@@ -16,6 +16,8 @@ export type Term = {
 };
 
 export type Client = {
+	/** The name this viewer goes by. */
+	name: string;
 	sessions(): Session[];
 	/** Calls `listener` whenever the list of sessions changes. */
 	watch(listener: (sessions: Session[]) => void): void;
@@ -51,7 +53,10 @@ function isSessions(value: unknown): value is Session[] {
 				typeof s.title === "string" &&
 				typeof s.cols === "number" &&
 				typeof s.rows === "number" &&
-				typeof s.viewers === "number",
+				typeof s.viewers === "number" &&
+				Array.isArray(s.crew) &&
+				s.crew.every((n: unknown) => typeof n === "string") &&
+				(s.typing === undefined || typeof s.typing === "string"),
 		)
 	);
 }
@@ -185,6 +190,7 @@ export function client(
 	hello();
 
 	let api: Client = {
+		name: options.name ?? "guest",
 		sessions: () => list,
 		watch(listener) {
 			listeners.push(listener);
