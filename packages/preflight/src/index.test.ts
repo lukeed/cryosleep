@@ -18,7 +18,7 @@ import { fetchDistro } from "unkernel";
 
 import { API, worker } from "../../../apps/api/src/testing";
 import * as github from "./github";
-import { clean, prepare } from "./index";
+import { build, clean, prepare } from "./index";
 
 import type { Server } from "bun";
 import type { Worker } from "../../../apps/api/src/testing";
@@ -147,6 +147,19 @@ describe("preflight", () => {
 		await expect(blackbox.info(shared.id, { api: w.base })).rejects.toThrow(
 			"(404)",
 		);
+	});
+
+	test("refuses to freeze a machine whose start command already exited", async () => {
+		let root = await mkdtemp(join(tmpdir(), "preflight-start-"));
+		await expect(
+			build({
+				root,
+				start: "echo no-such-server; exit 7",
+				distro: "alpine",
+				memory: 512,
+				web,
+			}),
+		).rejects.toThrow(/start command exited[\s\S]*no-such-server/);
 	});
 
 	test("reports a failing setup command with its output", async () => {

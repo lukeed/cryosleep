@@ -37,11 +37,25 @@ type Index = {
 	distros: { name: string; file: string; size: number; sha256: string }[];
 };
 
-function drain(pty: Pty): void {
+/** A session's output, kept to its last few KiB, and whether it ended. */
+type Watched = { tail(): string; ended(): boolean };
+
+const KEPT = 4096;
+
+function drain(pty: Pty): Watched {
+	let text = "";
+	let over = false;
+	let decoder = new TextDecoder();
 	let reader = pty.output.getReader();
 	void (async () => {
-		while (!(await reader.read()).done);
+		for (let r = await reader.read(); !r.done; r = await reader.read())
+			text = (text + decoder.decode(r.value, { stream: true })).slice(-KEPT);
 	})().catch(() => {});
+	void pty.ended.then(
+		() => void (over = true),
+		() => void (over = true),
+	);
+	return { tail: () => text, ended: () => over };
 }
 
 async function must(
@@ -101,9 +115,10 @@ export async function build(options: Build): Promise<Pod> {
 			log(`running: ${options.run}`);
 			await must(vm, options.run, options.run, dir);
 		}
+		let started: Watched | undefined;
 		if (options.start) {
 			log(`starting: ${options.start}`);
-			drain(
+			started = drain(
 				await vm.spawn("sh", ["-lc", options.start], {
 					cwd: dir,
 					detachable: true,
@@ -121,6 +136,10 @@ export async function build(options: Build): Promise<Pod> {
 			}),
 		);
 		await new Promise((r) => setTimeout(r, options.start ? 3000 : 500));
+		if (started?.ended())
+			throw new Error(
+				`The start command exited before the machine froze, so it would not run there: ${options.start}\n${started.tail().trim().split("\n").slice(-30).join("\n")}`,
+			);
 
 		log("freezing");
 		return await shuttle.suspend(vm, {
