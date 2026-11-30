@@ -505,6 +505,30 @@ describe("web", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("says up front when a browser can't run machines, and why", async () => {
+		let context = await browser.newContext({
+			viewport: { width: 1280, height: 800 },
+		});
+		await context.addInitScript(() => {
+			Reflect.deleteProperty(WebAssembly, "Suspending");
+		});
+		let page = await context.newPage();
+		await page.goto(`${origin}/`);
+		await page.getByText("This browser can't run a machine.").waitFor();
+		expect(
+			await page.getByRole("button", { name: "Try it now" }).isDisabled(),
+		).toBe(true);
+
+		await page.goto(`${origin}/d/pod`);
+		await page.getByText("This browser can't run a machine.").waitFor();
+		expect(
+			await page
+				.getByRole("button", { name: "Thaw", exact: true })
+				.isDisabled(),
+		).toBe(true);
+		await context.close();
+	});
+
 	test("explains a link without its key", async () => {
 		let page = await open(`${origin}/b/aaaaaaaaaaaaaaaaaaaaaa`);
 		await page.waitForSelector(".error");

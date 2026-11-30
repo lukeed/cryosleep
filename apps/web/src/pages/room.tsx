@@ -16,6 +16,7 @@ import {
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as leave from "../lib/leave";
+import * as support from "../lib/support";
 import { API } from "../lib/config";
 
 import type { Hosting, PeerInfo, Room as Crew } from "@cryosleep/bridge";
@@ -171,6 +172,14 @@ export function Room() {
 							The machine runs in the host's browser. You share its terminals,
 							peer to peer. The host can hand the machine to you.
 						</p>
+						<Show when={!support.machines()}>
+							<p class="unsupported" role="note">
+								<strong>
+									You can watch and type, but not take the machine.
+								</strong>{" "}
+								This browser can't run one: it needs {support.BROWSERS}.
+							</p>
+						</Show>
 						<Field class="field">
 							<FieldLabel class="label">Your name</FieldLabel>
 							<Input

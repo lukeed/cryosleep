@@ -20,9 +20,11 @@ import {
 import { DemoHead } from "../components/demo-head";
 import { Info } from "../components/info";
 import { Moved } from "../components/moved";
+import { Unsupported } from "../components/unsupported";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as demos from "../lib/demos";
+import * as support from "../lib/support";
 import * as leave from "../lib/leave";
 import { API, KERNEL } from "../lib/config";
 
@@ -124,6 +126,7 @@ export function Open() {
 	let release = () => {};
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let parsed = blackbox.parse(location.href);
+	let runs = support.machines();
 
 	onSettled(() => {
 		if (found) return;
@@ -289,11 +292,13 @@ export function Open() {
 								/>
 							)}
 						</Show>
-						<p class="consequence">
-							A machine always thaws with network disabled.
-							<br />
-							You may enable network after thawing, if desired.
-						</p>
+						<Show when={runs} fallback={<Unsupported />}>
+							<p class="consequence">
+								A machine always thaws with network disabled.
+								<br />
+								You may enable network after thawing, if desired.
+							</p>
+						</Show>
 						<Show when={progress() !== undefined}>
 							<Progress class="progress" value={progress() ?? null}>
 								<ProgressLabel class="label">
@@ -310,7 +315,9 @@ export function Open() {
 						<div class="row start">
 							<Button
 								class="button primary"
-								disabled={(!found && !info()) || progress() !== undefined}
+								disabled={
+									!runs || (!found && !info()) || progress() !== undefined
+								}
 								onClick={thaw}
 							>
 								Thaw

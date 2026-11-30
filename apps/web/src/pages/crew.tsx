@@ -15,6 +15,8 @@ import {
 
 import { DemoHead } from "../components/demo-head";
 import { Qr } from "../components/qr";
+import { Unsupported } from "../components/unsupported";
+import * as support from "../lib/support";
 import * as analytics from "../lib/analytics";
 import { API } from "../lib/config";
 import { credentials } from "../lib/credentials";
@@ -95,6 +97,7 @@ export function Crew() {
 	let [stage, setStage] = createSignal("");
 	let [error, setError] = createSignal("");
 	let [ready, setReady] = createSignal(false);
+	let runs = support.machines();
 	let [room, setRoom] = createSignal<Room | undefined>();
 	let check!: HTMLDivElement;
 	let vm: machine.Booted["vm"] | undefined;
@@ -250,9 +253,18 @@ export function Crew() {
 							<Show
 								when={one.status() || stage()}
 								fallback={
-									<Button class="button primary" onClick={start}>
-										Start the machine
-									</Button>
+									<>
+										<Show when={!runs}>
+											<Unsupported />
+										</Show>
+										<Button
+											class="button primary"
+											disabled={!runs}
+											onClick={start}
+										>
+											Start the machine
+										</Button>
+									</>
 								}
 							>
 								<p class="status">

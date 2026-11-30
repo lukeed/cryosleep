@@ -10,9 +10,11 @@ import {
 	Switch,
 } from "solid-js";
 
+import { Unsupported } from "../components/unsupported";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as leave from "../lib/leave";
+import * as support from "../lib/support";
 import { Qr } from "../components/qr";
 
 const Console = lazy(() => import("../components/console"), {
@@ -177,6 +179,7 @@ export function Landing() {
 	let capsule!: HTMLDivElement;
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let [error, setError] = createSignal("");
+	let runs = support.machines();
 	let thaw = async () => {
 		setState("thawing");
 		try {
@@ -220,10 +223,13 @@ export function Landing() {
 						</For>
 					</ul>
 					<div class="cta" data-gone={state() === "frozen" ? undefined : ""}>
-						<Button class="button primary" onClick={thaw}>
+						<Button class="button primary" disabled={!runs} onClick={thaw}>
 							Try it now
 						</Button>
-						<Show when={!auth.user()}>
+						<Show when={!runs}>
+							<Unsupported />
+						</Show>
+						<Show when={runs && !auth.user()}>
 							<p class="hint net-hint">
 								<button
 									class="link"
