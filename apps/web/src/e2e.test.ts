@@ -511,7 +511,7 @@ describe("web", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("the shuttle demo moves a running machine, and shows its link as a QR code", async () => {
+	test("the shuttle demo moves a running machine, shows its link as a QR code, and can resume it here too", async () => {
 		let bytes = await demo("shuttle", "moving-$((5*5))");
 		let page = await signedIn(`${origin}/`);
 		await page.route(`**/demos/${DEMOS.shuttle!.file}`, (route) =>
@@ -523,7 +523,7 @@ describe("web", () => {
 		await page.getByText("Press Move, then Stop and move.").waitFor();
 		await page.getByRole("button", { name: "Move" }).click();
 		await page.getByRole("button", { name: "Stop and move" }).click();
-		let qr = page.getByRole("img", { name: "The moved machine's link" });
+		let qr = page.getByRole("img", { name: "Code to scan with a phone" });
 		await qr.waitFor({ timeout: 120_000 });
 		expect(await qr.locator("svg").count()).toBe(1);
 		let link = await page
@@ -536,7 +536,71 @@ describe("web", () => {
 		let b = await open(link!);
 		await b.getByRole("button", { name: "Thaw", exact: true }).click();
 		await screen(b, /moving-25/);
+
+		await page.getByText("Resume starts a second copy here").waitFor();
+		await page.getByRole("button", { name: "Resume machine" }).click();
+		await screen(page, /moving-25/);
+		await type(page, "\x03");
+		await ready(page);
 		expect(errors).toEqual([]);
+	});
+
+	test("after a hand-off, the old host views the crew's machine and can resume its own copy", async () => {
+		let host = await signedIn(`${origin}/`);
+		await host
+			.context()
+			.grantPermissions(["clipboard-read", "clipboard-write"]);
+		await host.getByRole("button", { name: "Try it now" }).click();
+		await screen(host, /⇒/);
+		await ready(host);
+		await type(host, "echo mine-$((4*4))\n");
+		await screen(host, /mine-16/);
+		await host.getByRole("button", { name: "Invite" }).click();
+		await host.getByRole("button", { name: "Open a crew room" }).click();
+		let link = await host.getByLabel("Crew link").inputValue();
+
+		let noJspi = await browser.newContext({
+			viewport: { width: 1280, height: 800 },
+		});
+		await noJspi.addInitScript(() => {
+			Reflect.deleteProperty(WebAssembly, "Suspending");
+		});
+		let watcher = await noJspi.newPage();
+		await watcher.goto(link);
+		await watcher.getByRole("button", { name: "Board" }).click();
+		await screen(watcher, /mine-16/);
+		await host
+			.getByText(
+				"No one aboard can take it: their browsers can't run a machine.",
+			)
+			.waitFor();
+
+		let taker = await open(link);
+		await taker.getByLabel("Your name").fill("kane");
+		await taker.getByRole("button", { name: "Board" }).click();
+		await screen(taker, /mine-16/);
+		await host.getByRole("button", { name: "Hand to kane" }).click();
+		await taker.getByRole("button", { name: "Hand off" }).waitFor({
+			timeout: 60_000,
+		});
+		await screen(host, /mine-16/);
+		await host.getByText("kane hosts").waitFor();
+		await ready(taker);
+		await type(taker, "echo theirs-$((7*7))\n");
+		await screen(host, /theirs-49/);
+
+		await host.getByRole("button", { name: "Crew" }).click();
+		await host.getByText("Starts your own copy here").waitFor();
+		await host.getByRole("button", { name: "Resume machine" }).click();
+		await host.getByRole("button", { name: "Invite" }).waitFor({
+			timeout: 60_000,
+		});
+		await ready(host);
+		await type(host, "echo back-$((8*8))\n");
+		await screen(host, /back-64/);
+		await screen(taker, /theirs-49/);
+		expect(errors).toEqual([]);
+		await noJspi.close();
 	});
 
 	test("says up front when a browser can't run machines, and why", async () => {

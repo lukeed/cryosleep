@@ -8,6 +8,7 @@ import {
 } from "@ui-sdk/solid/progress";
 import {
 	createSignal,
+	flush,
 	For,
 	lazy,
 	Loading,
@@ -28,21 +29,12 @@ import * as support from "../lib/support";
 import * as leave from "../lib/leave";
 import { API, KERNEL } from "../lib/config";
 
-import type { Info as Details, Options } from "@cryosleep/blackbox";
+import type { Info as Details, Kept, Options } from "@cryosleep/blackbox";
 import type { Pod } from "@cryosleep/pod";
-import type { Booted, Local } from "../lib/machine";
+import type { Live } from "../lib/machine";
 
-const Console = lazy(() => import("../components/console"), {
-	export: "Console",
-});
-const Actions = lazy(() => import("../components/actions"), {
-	export: "Actions",
-});
-const NetStatus = lazy(() => import("../components/activity"), {
-	export: "NetStatus",
-});
-const Drawer = lazy(() => import("../components/activity"), {
-	export: "Drawer",
+const Running = lazy(() => import("../components/running"), {
+	export: "Running",
 });
 
 /** What each row of a pod's details means, for its info button. */
@@ -122,12 +114,25 @@ export function Open() {
 	let [info, setInfo] = createSignal<Details | undefined>();
 	let [error, setError] = createSignal("");
 	let [progress, setProgress] = createSignal<number | null | undefined>();
-	let [live, setLive] = createSignal<
-		{ local: Local; booted: Booted } | undefined
-	>();
-	let [drawer, setDrawer] = createSignal(true);
+	let [live, setLive] = createSignal<Live | undefined>();
 	let release = () => {};
-	let [moved, setMoved] = createSignal<string | undefined>();
+	let [moved, setMoved] = createSignal<Kept | undefined>();
+
+	/**
+	 * Resumes the moved machine here from the pod kept when it left: a second
+	 * copy, since the link still opens.
+	 */
+	let resume = async () => {
+		let kept = moved();
+		if (!kept) return;
+		let machine = await import("../lib/machine");
+		let next = await machine.reopen(kept, { network: false });
+		setMoved(undefined);
+		setLive(undefined);
+		flush();
+		setLive(next);
+		release = leave.hold();
+	};
 	let parsed = blackbox.parse(location.href);
 	let runs = support.machines();
 
@@ -160,18 +165,12 @@ export function Open() {
 			);
 			setProgress(null);
 			let machine = await tools;
-			let link =
-				p.snapshot.devices?.network !== undefined
-					? machine.network(false)
-					: undefined;
-			let vm = await machine.resume(p, { kernel, net: link?.device });
-			let l = await machine.attach(vm);
-			await l.host.adopt(p.manifest.sessions);
+			let live = await machine.thaw(p, { kernel });
 			analytics.track("thaw", {
 				from: source.from,
 				distro: p.manifest.distro?.name ?? "base",
 			});
-			setLive({ local: l, booted: { vm, activity: link?.activity } });
+			setLive(live);
 			release = leave.hold();
 		} catch (err) {
 			setProgress(undefined);
@@ -198,41 +197,20 @@ export function Open() {
 							fallback={
 								<div class="panel">
 									<Loading>
-										<Console
-											client={l().local.client}
-											status={
-												<NetStatus
-													activity={l().booted.activity}
-													open={drawer()}
-													onToggle={() => setDrawer(!drawer())}
-												/>
-											}
-											below={
-												<Show when={drawer()}>
-													<Drawer
-														activity={l().booted.activity}
-														vm={l().booted.vm}
-														signedIn={!!auth.user()}
-														origin="link"
-														onClose={() => setDrawer(false)}
-													/>
-												</Show>
-											}
-											actions={
-												<Actions
-													local={l().local}
-													onMoved={(link) => {
-														release();
-														setMoved(link);
-													}}
-												/>
-											}
+										<Running
+											live={l()}
+											origin="link"
+											drawer
+											onMoved={(kept) => {
+												release();
+												setMoved(kept);
+											}}
 										/>
 									</Loading>
 								</div>
 							}
 						>
-							{(link) => <Moved link={link()} />}
+							{(kept) => <Moved link={kept().url} onResume={resume} />}
 						</Show>
 					</main>
 				)}

@@ -143,6 +143,29 @@ a:hover {
 	margin-right: calc(-16px + 0.12em);
 }
 
+.top-right .button {
+	white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+	.top-right {
+		gap: 0;
+	}
+
+	.top-right .button {
+		padding: 0 calc(10px - 0.12em) 0 10px;
+	}
+
+	.top-right > .button.ghost:last-child,
+	.top-right > .status > .button.ghost {
+		margin-right: calc(-10px + 0.12em);
+	}
+
+	.top-right .status strong {
+		display: none;
+	}
+}
+
 .mark {
 	display: flex;
 	align-items: center;
@@ -1344,6 +1367,36 @@ footer {
 	margin-top: 14px;
 }
 
+.handoff {
+	display: grid;
+	gap: 6px;
+	margin-top: 22px;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+}
+
+.handoff .row {
+	flex-wrap: wrap;
+	justify-content: flex-start;
+	margin: 0 0 0 calc(-16px);
+}
+
+.handoff .hint,
+.resume .hint {
+	margin: 0;
+}
+
+.resume {
+	display: grid;
+	justify-items: start;
+	gap: 4px;
+	margin-top: 18px;
+}
+
+.resume .button.ghost {
+	margin-left: -16px;
+}
+
 .center {
 	display: grid;
 	place-items: center;
@@ -1440,6 +1493,22 @@ footer {
 .moved p {
 	margin: 0 0 18px;
 	color: var(--muted);
+}
+
+.moved-text {
+	min-width: 0;
+}
+
+.moved .link-field {
+	margin-bottom: 4px;
+}
+
+.moved .row.start {
+	margin-bottom: 10px;
+}
+
+.moved .hint {
+	margin: 0;
 }
 
 .info {

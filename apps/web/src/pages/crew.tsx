@@ -141,6 +141,7 @@ export function Crew() {
 			api: API,
 			web: location.origin,
 			name: one.name,
+			runs,
 			...creds,
 		});
 		one.setHosting({
@@ -163,6 +164,7 @@ export function Crew() {
 					api: API,
 					web: location.origin,
 					name: two.name,
+					runs,
 				}),
 			);
 		} catch (err) {

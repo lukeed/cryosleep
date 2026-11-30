@@ -28,7 +28,7 @@ import {
 } from "@ui-sdk/solid/progress";
 import { toast } from "@ui-sdk/solid/toast";
 import { Toolbar, ToolbarButton } from "@ui-sdk/solid/toolbar";
-import { createSignal, Match, Show, Switch } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 
 import { Qr } from "./qr";
 import { asking } from "../lib/agent";
@@ -37,7 +37,9 @@ import * as auth from "../lib/auth";
 import { API } from "../lib/config";
 import { credentials } from "../lib/credentials";
 import * as machine from "../lib/machine";
+import * as support from "../lib/support";
 
+import type { Kept } from "@cryosleep/blackbox";
 import type { Local } from "../lib/machine";
 
 type Flow =
@@ -83,6 +85,39 @@ function Working(props: { label: string; progress: number | null }) {
  * One slot in a popover that changes with the work: the action, its progress,
  * then the link and Copy.
  */
+/** A link to hand on: a code to scan, the link, and Copy. */
+export function CopyLink(props: {
+	link: string;
+	name: string;
+	/** Leaves out the code, for a page that shows its own. */
+	bare?: boolean;
+}) {
+	let copy = async () => {
+		await navigator.clipboard.writeText(props.link);
+		toast("Link copied");
+	};
+	return (
+		<>
+			<Show when={!props.bare}>
+				<Qr text={props.link} label="Code to scan with a phone" />
+			</Show>
+			<div class="link-field">
+				<Input
+					class="input"
+					readonly
+					aria-label={props.name}
+					value={props.link}
+					data-agent-secret
+					onFocus={(e) => e.currentTarget.select()}
+				/>
+				<Button class="button primary" onClick={copy}>
+					Copy
+				</Button>
+			</div>
+		</>
+	);
+}
+
 function Slot(props: {
 	flow: Flow;
 	name: string;
@@ -90,10 +125,6 @@ function Slot(props: {
 	confirm: string;
 	onAction: () => void;
 }) {
-	let copy = async (link: string) => {
-		await navigator.clipboard.writeText(link);
-		toast("Link copied");
-	};
 	return (
 		<>
 			<Switch>
@@ -101,24 +132,7 @@ function Slot(props: {
 					{(f) => <Working label={f().label} progress={f().progress} />}
 				</Match>
 				<Match when={props.flow.stage === "done" && props.flow}>
-					{(f) => (
-						<>
-							<Qr text={f().link} label="Code to scan with a phone" />
-							<div class="link-field">
-								<Input
-									class="input"
-									readonly
-									aria-label={props.name}
-									value={f().link}
-									data-agent-secret
-									onFocus={(e) => e.currentTarget.select()}
-								/>
-								<Button class="button primary" onClick={() => copy(f().link)}>
-									Copy
-								</Button>
-							</div>
-						</>
-					)}
+					{(f) => <CopyLink link={f().link} name={props.name} />}
 				</Match>
 				<Match when={true}>
 					<Show when={props.flow.stage === "failed" && props.flow}>
@@ -140,13 +154,42 @@ function Slot(props: {
 /** Share, invite and move for a machine running in this tab. */
 export function Actions(props: {
 	local: Local;
-	onMoved: (link: string) => void;
-	onRoom?: (room: bridge.Room, hosting: bridge.Hosting) => void;
+	/** A crew room this machine already hosts, as when it was handed back here. */
+	hosted?: { room: bridge.Room; hosting: bridge.Hosting };
+	/** The machine left as a link; `kept` can resume it here too. */
+	onMoved: (kept: Kept) => void;
+	/**
+	 * The machine went to another crew member; `data` is the pod it left as,
+	 * sealed with the room secret.
+	 */
+	onHandedOff: (handed: { room: bridge.Room; data: Blob; to: string }) => void;
 }) {
 	let [share, setShare] = createSignal<Flow>(IDLE);
-	let [invite, setInvite] = createSignal<Flow>(IDLE);
+	let [invite, setInvite] = createSignal<Flow>(
+		props.hosted ? { stage: "done", link: props.hosted.room.link } : IDLE,
+	);
 	let [moving, setMoving] = createSignal<Flow>(IDLE);
-	let [room, setRoom] = createSignal<bridge.Room | undefined>();
+	let [room, setRoom] = createSignal<bridge.Room | undefined>(
+		props.hosted?.room,
+	);
+	let hosting = props.hosted?.hosting;
+	let [peers, setPeers] = createSignal<bridge.PeerInfo[]>(
+		props.hosted?.room.peers() ?? [],
+	);
+	let [handing, setHanding] = createSignal<Flow>(IDLE);
+	if (props.hosted) {
+		let r = props.hosted.room;
+		r.watch(() => setPeers(r.peers()));
+	}
+	let takers = () => peers().filter((p) => p.runs);
+	let handover = () => {
+		let f = handing();
+		return f.stage === "working" ? f : undefined;
+	};
+	let refused = () => {
+		let f = handing();
+		return f.stage === "failed" ? f : undefined;
+	};
 	let [sharing, setSharing] = createSignal(false);
 	let check!: HTMLDivElement;
 
@@ -200,11 +243,13 @@ export function Actions(props: {
 				api: API,
 				web: location.origin,
 				name: auth.user()?.login ?? "host",
+				runs: support.machines(),
 				...creds,
 			});
-			let hosting = bridge.serve(opened, props.local.vm, props.local.host);
+			hosting = bridge.serve(opened, props.local.vm, props.local.host);
 			setRoom(opened);
-			props.onRoom?.(opened, hosting);
+			setPeers(opened.peers());
+			opened.watch(() => setPeers(opened.peers()));
 			setInvite({ stage: "done", link: opened.link });
 			analytics.track("invite");
 		} catch (err) {
@@ -231,10 +276,34 @@ export function Actions(props: {
 			});
 			setMoving(IDLE);
 			analytics.track("move");
-			props.onMoved(sent.url);
+			props.onMoved(sent);
 		} catch (err) {
 			setMoving(IDLE);
 			toast("The machine did not move", { description: message(err) });
+		}
+	};
+
+	let handoff = async (to: bridge.PeerInfo) => {
+		let r = room();
+		if (!r || !hosting) return;
+		try {
+			setHanding({ stage: "working", label: "Handing over", progress: null });
+			let data = await bridge.handoff(r, hosting, to.id, {
+				distro: machine.distro(),
+				progress: (sent, total) =>
+					setHanding({
+						stage: "working",
+						label: "Handing over",
+						progress: percent(sent, total),
+					}),
+			});
+			setHanding(IDLE);
+			props.onHandedOff({ room: r, data, to: to.name });
+		} catch (err) {
+			setHanding({
+				stage: "failed",
+				message: `${message(err)} The machine stayed here.`,
+			});
 		}
 	};
 
@@ -294,6 +363,43 @@ export function Actions(props: {
 							confirm="Lets anyone with the link use this machine's terminals"
 							onAction={crew}
 						/>
+						<Show when={room()}>
+							<div class="handoff">
+								<span class="label">Hand the machine over</span>
+								<Switch>
+									<Match when={handover()}>
+										{(f) => (
+											<Working label={f().label} progress={f().progress} />
+										)}
+									</Match>
+									<Match when={takers().length}>
+										<div class="row start">
+											<For each={takers()}>
+												{(p) => (
+													<Button
+														class="button ghost"
+														data-agent-confirm={`Gives this machine to ${p.name}; it stops running here once they have it`}
+														onClick={() => void handoff(p)}
+													>
+														Hand to {p.name}
+													</Button>
+												)}
+											</For>
+										</div>
+									</Match>
+									<Match when={true}>
+										<p class="hint">
+											{peers().length
+												? "No one aboard can take it: their browsers can't run a machine."
+												: "No one aboard yet."}
+										</p>
+									</Match>
+								</Switch>
+								<Show when={refused()}>
+									{(f) => <p class="error">{f().message}</p>}
+								</Show>
+							</div>
+						</Show>
 					</PopoverContent>
 				</Popover>
 				<AlertDialog

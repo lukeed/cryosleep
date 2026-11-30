@@ -17,20 +17,12 @@ import * as leave from "../lib/leave";
 import * as support from "../lib/support";
 import { Qr } from "../components/qr";
 
-const Console = lazy(() => import("../components/console"), {
-	export: "Console",
-});
-const Actions = lazy(() => import("../components/actions"), {
-	export: "Actions",
-});
-const NetStatus = lazy(() => import("../components/activity"), {
-	export: "NetStatus",
-});
-const Drawer = lazy(() => import("../components/activity"), {
-	export: "Drawer",
+const Running = lazy(() => import("../components/running"), {
+	export: "Running",
 });
 
-import type { Booted, Local } from "../lib/machine";
+import type { Kept } from "@cryosleep/blackbox";
+import type { Live } from "../lib/machine";
 
 /**
  * A package of the ecosystem: what it does, how to get it, and its demo, when
@@ -180,13 +172,11 @@ export function Landing() {
 		"frozen" | "thawing" | "running" | "moved" | "error"
 	>("frozen");
 	let [stage, setStage] = createSignal("frozen");
-	let [live, setLive] = createSignal<
-		{ local: Local; booted: Booted } | undefined
-	>();
-	let [drawer, setDrawer] = createSignal(false);
+	let [live, setLive] = createSignal<Live | undefined>();
 	let release = () => {};
 	let capsule!: HTMLDivElement;
-	let [moved, setMoved] = createSignal<string | undefined>();
+	let [moved, setMoved] = createSignal<Kept | undefined>();
+	let [resuming, setResuming] = createSignal(false);
 	let [error, setError] = createSignal("");
 	let runs = support.machines();
 	let thaw = async () => {
@@ -207,6 +197,29 @@ export function Landing() {
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 			setState("error");
+		}
+	};
+
+	/**
+	 * Resumes the moved machine in this tab, from the pod kept when it left: a
+	 * second copy, since the link still opens.
+	 */
+	let resume = async () => {
+		let kept = moved();
+		if (!kept) return;
+		setResuming(true);
+		try {
+			let machine = await import("../lib/machine");
+			let next = await machine.reopen(kept, { network: !!auth.user() });
+			setMoved(undefined);
+			setLive(next);
+			release = leave.hold();
+			setState("running");
+		} catch (err) {
+			setError(err instanceof Error ? err.message : String(err));
+			setState("error");
+		} finally {
+			setResuming(false);
 		}
 	};
 
@@ -256,36 +269,15 @@ export function Landing() {
 					<Switch>
 						<Match when={live()}>
 							{(l) => (
-								<Console
-									client={l().local.client}
-									status={
-										<NetStatus
-											activity={l().booted.activity}
-											open={drawer()}
-											onToggle={() => setDrawer(!drawer())}
-										/>
-									}
-									below={
-										<Show when={drawer()}>
-											<Drawer
-												activity={l().booted.activity}
-												vm={l().booted.vm}
-												signedIn={!!auth.user()}
-												origin="own"
-												onClose={() => setDrawer(false)}
-											/>
-										</Show>
-									}
-									actions={
-										<Actions
-											local={l().local}
-											onMoved={(link) => {
-												release();
-												setMoved(link);
-												setState("moved");
-											}}
-										/>
-									}
+								<Running
+									live={l()}
+									origin="own"
+									onMoved={(kept) => {
+										release();
+										setLive(undefined);
+										setMoved(kept);
+										setState("moved");
+									}}
 								/>
 							)}
 						</Match>
@@ -301,8 +293,8 @@ export function Landing() {
 									<img class="pod" src={`/brand/${POD[state()]}.svg`} alt="" />
 								}
 							>
-								{(link) => (
-									<Qr text={link()} label="The moved machine's link" />
+								{(kept) => (
+									<Qr text={kept().url} label="The moved machine's link" />
 								)}
 							</Show>
 							<span class="label">
@@ -324,10 +316,26 @@ export function Landing() {
 								<strong>{state() === "moved" ? "in transit" : stage()}</strong>
 							</span>
 							<Switch>
-								<Match when={state() === "moved"}>
-									<a class="button primary" href={moved()}>
-										Open where it landed
-									</a>
+								<Match when={state() === "moved" && moved()}>
+									{(kept) => (
+										<>
+											<div class="row">
+												<a class="button primary" href={kept().url}>
+													Open where it landed
+												</a>
+												<Button
+													class="button ghost"
+													disabled={resuming()}
+													onClick={resume}
+												>
+													{resuming() ? "Resuming" : "Resume machine"}
+												</Button>
+											</div>
+											<p class="hint">
+												Resume starts a second copy here: the link still opens.
+											</p>
+										</>
+									)}
 								</Match>
 								<Match when={state() === "error"}>
 									<p class="error" style={{ "max-width": "360px" }}>

@@ -5,6 +5,7 @@ import { Input } from "@ui-sdk/solid/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/solid/menu";
 import {
 	createSignal,
+	flush,
 	For,
 	lazy,
 	Loading,
@@ -78,6 +79,7 @@ export function Room() {
 				api: API,
 				web: location.origin,
 				name: name(),
+				runs: support.machines(),
 			});
 			setRoom(r);
 			analytics.track("join");
@@ -94,14 +96,20 @@ export function Room() {
 					release = leave.hold();
 					setHosting(h);
 					setStatus("you are the host");
-					setClient(
-						(await machine.attach(h.vm, { host: h.host, name: name() })).client,
-					);
+					let local = await machine.attach(h.vm, {
+						host: h.host,
+						name: name(),
+					});
+					setClient(undefined);
+					flush();
+					setClient(local.client);
 				},
 			});
 			bridge.view(r, {
 				name: name(),
 				client(c) {
+					setClient(undefined);
+					flush();
 					setClient(c);
 					setStatus("aboard");
 				},
@@ -118,11 +126,19 @@ export function Room() {
 		let h = hosting();
 		if (!r || !h) return;
 		let bridge = await import("@cryosleep/bridge");
+		setError("");
 		setStatus("handing over");
-		release();
-		setClient(undefined);
-		setHosting(undefined);
-		await bridge.handoff(r, h, to);
+		try {
+			await bridge.handoff(r, h, to);
+			release();
+			setHosting(undefined);
+			setClient(undefined);
+		} catch (err) {
+			setStatus("you are the host");
+			setError(
+				`${err instanceof Error ? err.message : String(err)} The machine stayed here.`,
+			);
+		}
 	};
 
 	return (
@@ -141,11 +157,17 @@ export function Room() {
 										</span>
 									}
 									actions={
-										<Show when={hosting() && peers().length > 0}>
+										<Show
+											when={
+												hosting() &&
+												status() !== "handing over" &&
+												peers().some((p) => p.runs)
+											}
+										>
 											<Menu onAction={(id) => void handoff(String(id))}>
 												<MenuTrigger class="button ghost">Hand off</MenuTrigger>
 												<MenuContent class="menu panel">
-													<For each={peers()}>
+													<For each={peers().filter((p) => p.runs)}>
 														{(p) => (
 															<MenuItem
 																class="menu-item"
@@ -163,6 +185,9 @@ export function Room() {
 								/>
 							</Loading>
 						</div>
+						<Show when={error()}>
+							<p class="error">{error()}</p>
+						</Show>
 					</main>
 				)}
 			</Match>

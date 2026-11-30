@@ -1,4 +1,5 @@
 import * as intercom from "@cryosleep/intercom";
+import * as pod from "@cryosleep/pod";
 import * as shuttle from "@cryosleep/shuttle";
 import { createKernel, NetStack } from "unkernel";
 
@@ -154,4 +155,45 @@ export async function attach(
 	let [a, b] = intercom.pair();
 	host.join(a);
 	return { vm, host, client: await intercom.client(b, { name }) };
+}
+
+/** A machine running in this tab, with its terminals and what its network does. */
+export type Live = { local: Local; booted: Booted };
+
+/**
+ * Resumes a pod in this tab and takes over its terminals. A pod frozen with a
+ * network card gets one here, on when `network` says so (it counts against the
+ * signed-in user's quota).
+ *
+ * @example
+ * 	let live = await machine.thaw(await pod.open(data, key), {
+ * 		network: false,
+ * 	});
+ */
+export async function thaw(
+	p: Pod,
+	options: { network?: boolean; kernel?: Promise<WebAssembly.Module> } = {},
+): Promise<Live> {
+	let link =
+		p.snapshot.devices?.network !== undefined
+			? network(options.network ?? false)
+			: undefined;
+	let vm = await resume(p, { kernel: options.kernel, net: link?.device });
+	let local = await attach(vm);
+	await local.host.adopt(p.manifest.sessions);
+	return { local, booted: { vm, activity: link?.activity } };
+}
+
+/**
+ * Resumes, in this tab, a pod kept from a move or a hand-off: a second copy of
+ * the machine as it was when it left.
+ *
+ * @example
+ * 	let live = await machine.reopen({ data, key }, { network: false });
+ */
+export async function reopen(
+	kept: { data: Blob; key: string },
+	options: { network?: boolean } = {},
+): Promise<Live> {
+	return thaw(await pod.open(kept.data, kept.key), options);
 }
