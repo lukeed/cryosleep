@@ -331,8 +331,8 @@ export function Landing() {
 			<div class="section-lead">
 				<p>
 					cryosleep is a set of packages you can compose with for use in
-					browsers, Node, Bun, Deno, or any CI system. This site and its
-					examples are made using these packages.
+					browsers, Node, Bun, or any CI system. This site and its examples are
+					made using these packages.
 				</p>
 				<p>
 					Each card below explains a package, and most include their own demo.
