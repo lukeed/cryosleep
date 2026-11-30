@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { createHash } from "node:crypto";
 
 import { createKernel } from "unkernel";
+import { settled } from "../../../testing/vm";
 
 import * as pod from "./index";
 
@@ -14,6 +15,7 @@ let snapshot: KernelSnapshot;
 beforeAll(async () => {
 	let vm = await createKernel({ memoryMiB: 256 });
 	await vm.exec("sh", ["-c", "echo frozen > /root/note"]);
+	await settled(vm);
 	snapshot = await vm.snapshot({ stop: true, dropCaches: true });
 });
 

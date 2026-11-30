@@ -13,6 +13,7 @@ import { join } from "node:path";
 import * as blackbox from "@cryosleep/blackbox";
 import * as pod from "@cryosleep/pod";
 import { createKernel } from "unkernel";
+import { settled } from "../../../testing/vm";
 
 import { worker } from "../../../apps/api/src/testing";
 
@@ -65,6 +66,7 @@ describe("cli", () => {
 	test("thaws a link and runs a command in it", async () => {
 		let vm = await createKernel({ memoryMiB: 256 });
 		await vm.exec("sh", ["-c", "echo thawed-$((6*7)) > /root/note"]);
+		await settled(vm);
 		let snapshot = await vm.snapshot({ stop: true });
 		let shared = await blackbox.share(pod.create(snapshot), {
 			api: w.base,

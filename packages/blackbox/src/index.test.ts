@@ -13,6 +13,7 @@ import { createKernel } from "unkernel";
 import type { KernelInstance, KernelSnapshot } from "unkernel";
 
 import { worker } from "../../../apps/api/src/testing";
+import { settled } from "../../../testing/vm";
 import * as blackbox from "./index";
 
 import type { Worker } from "../../../apps/api/src/testing";
@@ -40,16 +41,10 @@ beforeAll(async () => {
 
 afterAll(() => w.dispose());
 
-/** A stopped machine's snapshot, retried while the last command's packets are still in flight. */
+/** A stopped machine's snapshot, once its last exec has finished closing. */
 async function freeze(vm: KernelInstance): Promise<KernelSnapshot> {
-	for (let attempt = 0; ; attempt++) {
-		try {
-			return await vm.snapshot({ stop: true, dropCaches: true });
-		} catch (err) {
-			if (attempt >= 40 || !/in flight/.test(String(err))) throw err;
-			await Bun.sleep(50);
-		}
-	}
+	await settled(vm);
+	return vm.snapshot({ stop: true, dropCaches: true });
 }
 
 describe("blackbox", () => {

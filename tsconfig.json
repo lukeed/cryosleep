@@ -25,6 +25,7 @@
     "apps/web/demos.ts",
     "apps/docs/*.ts",
     "apps/docs/assets/*.ts",
+    "testing",
     "build.ts"
   ]
 }
