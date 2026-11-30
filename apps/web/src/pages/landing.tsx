@@ -338,7 +338,9 @@ export function Landing() {
 					{(p) => (
 						<article class="package">
 							<code class="install">{p.install}</code>
-							<h3>{p.name}</h3>
+							<h3>
+								<a href={`/docs/${p.name}/`}>{p.name}</a>
+							</h3>
 							<p>{p.text}</p>
 							<Show when={p.demo}>
 								{(d) => (
