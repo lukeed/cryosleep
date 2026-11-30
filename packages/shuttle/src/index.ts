@@ -2,7 +2,7 @@ import * as blackbox from "@cryosleep/blackbox";
 import * as pod from "@cryosleep/pod";
 import { createKernel } from "unkernel";
 
-import type { Options as ShareOptions, Shared } from "@cryosleep/blackbox";
+import type { Kept, Options as ShareOptions } from "@cryosleep/blackbox";
 import type { Channel } from "@cryosleep/intercom";
 import type { Manifest, Pod } from "@cryosleep/pod";
 import type {
@@ -17,6 +17,8 @@ const CHUNK = 64 * 1024;
 const META = 1;
 const DATA = 2;
 const END = 3;
+/** How long making the pod may take while a hold waits on it, in ms of awake time. */
+const HOLD_COMMIT_MS = 60_000;
 
 /** What `suspend` needs: unkernel's KernelInstance or WorkerKernel. */
 export type Machine = {
@@ -29,6 +31,8 @@ export type SuspendOptions = {
 	distro?: Manifest.Distro;
 	/** Keep the machine running after the snapshot. @default false */
 	keep?: boolean;
+	/** Decides, with the machine paused at the snapshot and the pod made, whether it stops there or goes on. Nothing runs in the guest until it settles, so a machine that goes on never ran past the pod. */
+	hold?: (p: Pod) => Promise<"stop" | "continue">;
 };
 
 export type ResumeOptions = Omit<CreateKernelOptions, "restore" | "distro"> & {
@@ -44,16 +48,27 @@ export async function suspend(
 	vm: Machine,
 	options: SuspendOptions = {},
 ): Promise<Pod> {
-	let snapshot: KernelSnapshot | undefined;
-	for (let attempt = 0; !snapshot; attempt++) {
+	let made = (s: KernelSnapshot) =>
+		pod.create(s, { title: options.title, distro: options.distro });
+	let { hold } = options;
+	let held: Pod | undefined;
+	let snap = (): Promise<KernelSnapshot> =>
+		hold
+			? vm.snapshot({
+					commit: (s) => void (held = made(s)),
+					commitTimeoutMs: HOLD_COMMIT_MS,
+					hold: () => hold(held!),
+				})
+			: vm.snapshot({ stop: !options.keep, dropCaches: true });
+	for (let attempt = 0; ; attempt++) {
 		try {
-			snapshot = await vm.snapshot({ stop: !options.keep, dropCaches: true });
+			let snapshot = await snap();
+			return held ?? made(snapshot);
 		} catch (err) {
 			if (attempt >= 40 || !/in flight/.test(String(err))) throw err;
 			await new Promise((r) => setTimeout(r, 50));
 		}
 	}
-	return pod.create(snapshot, { title: options.title, distro: options.distro });
 }
 
 /** A network that refuses everything: for restoring a machine that had a network card where there is none to give it. */
@@ -103,13 +118,13 @@ export async function resume(
 }
 
 /**
- * Freezes a machine and uploads it as a blackbox link.
- * @example let { url } = await shuttle.send(vm, { token });
+ * Freezes a machine and uploads it as a blackbox link. The sealed pod comes back too, so the machine can resume here as well.
+ * @example let { url, data, key } = await shuttle.send(vm, { token });
  */
 export async function send(
 	vm: Machine,
 	options: SuspendOptions & ShareOptions = {},
-): Promise<Shared> {
+): Promise<Kept> {
 	return blackbox.share(await suspend(vm, options), options);
 }
 
@@ -159,14 +174,14 @@ export type TransferOptions = {
 };
 
 /**
- * Sends a pod over a channel (eg a WebRTC data channel), in 64 KiB chunks, no faster than the channel drains.
+ * Sends a pod over a channel (eg a WebRTC data channel), in 64 KiB chunks, no faster than the channel drains. Returns the sealed pod it sent.
  * @example await shuttle.transmit(p, channel, { key: roomSecret });
  */
 export async function transmit(
 	p: Pod,
 	channel: Channel,
 	options: TransferOptions = {},
-): Promise<void> {
+): Promise<Blob> {
 	let sealed = await pod.seal(p, options.key);
 	let blob = await new Response(sealed.stream).blob();
 	let meta = options.key
@@ -180,6 +195,7 @@ export async function transmit(
 		options.progress?.(Math.min(at + CHUNK, blob.size), blob.size);
 	}
 	channel.send(frame(END, new Uint8Array(0)));
+	return blob;
 }
 
 function header(

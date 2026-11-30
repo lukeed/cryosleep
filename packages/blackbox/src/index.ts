@@ -160,15 +160,18 @@ export async function upload(
 	};
 }
 
+/** A shared pod, with the sealed bytes that went up: `pod.open(data, key)` opens them again without a download. */
+export type Kept = Shared & { data: Blob };
+
 /**
  * Seals and uploads a pod in one step.
- * @example let { url } = await blackbox.share(p, { token });
+ * @example let { url, data, key } = await blackbox.share(p, { token });
  */
-export async function share(p: Pod, options: Options = {}): Promise<Shared> {
+export async function share(p: Pod, options: Options = {}): Promise<Kept> {
 	let pod = await import("@cryosleep/pod");
 	let sealed = await pod.seal(p);
 	let data = await new Response(sealed.stream).blob();
-	return upload(data, sealed.key, sealed.public, options);
+	return { ...(await upload(data, sealed.key, sealed.public, options)), data };
 }
 
 /**
