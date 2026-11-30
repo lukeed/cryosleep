@@ -7,7 +7,7 @@ order: 1
 
 A cryosleep machine is a real Linux kernel, compiled to WebAssembly by [unkernel](https://github.com/pithings/unkernel). It boots in a browser tab, in Node, or in Bun, with no install and no server that runs it for you.
 
-A running machine can freeze into a **pod**: one encrypted file that holds its memory, its processes, and its terminals. The pod thaws anywhere unkernel runs, and the machine carries on from the same instruction. A program that was counting keeps counting.
+A running machine can freeze into a **pod**: one encrypted file that holds its memory, its processes, and its terminals. The pod thaws anywhere the same unkernel build runs, and the machine carries on from the same instruction. A program that was counting keeps counting.
 
 [cryosleep.dev](/) is built from these packages. Each one does one job, and you can use each one on its own.
 

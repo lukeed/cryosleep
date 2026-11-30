@@ -334,7 +334,9 @@ export function Landing() {
 					browsers, Node, Bun, Deno, or any CI system. This site and its
 					examples are made using these packages.
 				</p>
-				<p>Each card below explains a package &amp; includes its own demo.</p>
+				<p>
+					Each card below explains a package, and most include their own demo.
+				</p>
 			</div>
 			<section class="ecosystem">
 				<For each={PACKAGES}>

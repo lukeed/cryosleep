@@ -1,6 +1,6 @@
 ---
 title: pod
-summary: A running machine as one encrypted file. Freeze a machine's memory, processes, and terminals into a pod, then open the pod anywhere unkernel runs.
+summary: A running machine as one encrypted file. Freeze a machine's memory, processes, and terminals into a pod, then open the pod anywhere the same unkernel build runs.
 group: Packages
 order: 1
 ---
