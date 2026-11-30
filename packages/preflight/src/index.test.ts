@@ -144,9 +144,9 @@ describe("preflight", () => {
 				token: await oidc(),
 			}),
 		).toBe(1);
-		await expect(blackbox.info(shared.id, { api: w.base })).rejects.toThrow(
-			"(404)",
-		);
+		await expect(
+			blackbox.info(shared.id, { api: w.base }),
+		).rejects.toMatchObject({ status: 404 });
 	});
 
 	test("refuses to freeze a machine whose start command already exited", async () => {

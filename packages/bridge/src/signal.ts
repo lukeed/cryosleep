@@ -9,7 +9,19 @@ export type Event =
 	| { t: "peer"; peer: PeerInfo }
 	| { t: "left"; id: string }
 	| { t: "host"; id: string | null }
-	| { t: "signal"; from: string; data: unknown };
+	| { t: "signal"; from: string; data: unknown }
+	/** The room stopped something for a limit, and says why. */
+	| { t: "notice"; code: string; message: string };
+
+/** What a room allows. */
+export type Limits = {
+	peers: number;
+	/** When a free room closes, as an ISO time. */
+	closes: string | undefined;
+};
+
+/** Why the room closed a connection: its WebSocket code and reason. */
+export type Closed = { code: number; reason: string };
 
 export type Signaling = {
 	you: string;
@@ -26,7 +38,8 @@ export type Signaling = {
 		listener: (from: string, lane: number, data: Uint8Array) => void,
 	): void;
 	close(): void;
-	readonly closed: Promise<number>;
+	limits: Limits;
+	readonly closed: Promise<Closed>;
 };
 
 const HIGH_WATER = 4 * 1024 * 1024;
@@ -45,6 +58,14 @@ function record(value: unknown): Record<string, unknown> | undefined {
  * @example
  * 	let s = await signal.connect(url, proof, { name: "alice", runs: true });
  */
+function limits(value: unknown): Limits {
+	let r = record(value);
+	return {
+		peers: typeof r?.peers === "number" ? r.peers : 16,
+		closes: typeof r?.closes === "string" ? r.closes : undefined,
+	};
+}
+
 function info(id: string, r: Record<string, unknown>): PeerInfo {
 	return { id, name: String(r.name ?? ""), runs: r.runs !== false };
 }
@@ -59,7 +80,7 @@ export function connect(
 	ws.binaryType = "arraybuffer";
 	let listeners: ((e: Event) => void)[] = [];
 	let relays: ((from: string, lane: number, data: Uint8Array) => void)[] = [];
-	let { promise: closed, resolve: close } = Promise.withResolvers<number>();
+	let { promise: closed, resolve: close } = Promise.withResolvers<Closed>();
 	let { promise, resolve, reject } = Promise.withResolvers<Signaling>();
 	let encoder = new TextEncoder();
 	let decoder = new TextDecoder();
@@ -69,8 +90,14 @@ export function connect(
 		ws.send(JSON.stringify({ t: "join", proof, ...me })),
 	);
 	ws.addEventListener("close", (e) => {
-		close(e.code);
-		reject(new Error(`The room closed the connection (${e.code} ${e.reason})`));
+		close({ code: e.code, reason: e.reason });
+		reject(
+			new Error(
+				e.code >= 4000 && e.reason
+					? e.reason
+					: `The room closed the connection (${e.code}${e.reason ? ` ${e.reason}` : ""})`,
+			),
+		);
 	});
 	ws.addEventListener("message", (e) => {
 		if (e.data instanceof ArrayBuffer) {
@@ -93,6 +120,7 @@ export function connect(
 				ice: Array.isArray(msg.ice) ? msg.ice : [],
 				peers,
 				host: typeof msg.host === "string" ? msg.host : null,
+				limits: limits(msg.limits),
 				send: (m) => ws.send(JSON.stringify(m)),
 				relay(to, lane, data) {
 					let out = new Uint8Array(9 + data.length);
@@ -127,6 +155,12 @@ export function connect(
 			self.host = event.id;
 		} else if (msg.t === "signal" && typeof msg.from === "string")
 			event = { t: "signal", from: msg.from, data: msg.data };
+		else if (msg.t === "notice" && typeof msg.message === "string")
+			event = {
+				t: "notice",
+				code: String(msg.code ?? ""),
+				message: msg.message,
+			};
 		if (event) for (let fn of listeners) fn(event);
 	});
 	return promise;

@@ -204,9 +204,13 @@ describe("blackbox", () => {
 				turnstile: undefined,
 				token: async () => access,
 			});
-			await expect(blackbox.remove(mine.id, options)).rejects.toThrow("(401)");
+			await expect(blackbox.remove(mine.id, options)).rejects.toMatchObject({
+				status: 401,
+			});
 			await blackbox.remove(mine.id, { ...options, token: access });
-			await expect(blackbox.info(mine.id, options)).rejects.toThrow("(404)");
+			await expect(blackbox.info(mine.id, options)).rejects.toMatchObject({
+				status: 404,
+			});
 		},
 		MINUTE,
 	);

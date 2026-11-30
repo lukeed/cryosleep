@@ -32,7 +32,7 @@ let opened = await blackbox.open(url);
 let theirs = await shuttle.resume(opened);
 ```
 
-An upload needs a signed-in `token`, or a Turnstile response for an anonymous one.
+Without a `token` you get 5 free uploads a day, no sign-in needed. Errors carry a `code` (`check`, `limit`, `size`) and `details` like when the limit resets.
 
 ## API
 

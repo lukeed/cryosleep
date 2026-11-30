@@ -65,19 +65,32 @@ async function headers(
 	return out;
 }
 
+/**
+ * An error the cryosleep API answered with: its HTTP `status`, and the `code`
+ * and details it sent, such as `limit`, `resets` and `signIn` for a daily
+ * limit.
+ */
+export type ApiError = Error & {
+	status: number;
+	code: string | undefined;
+	details: Record<string, unknown>;
+};
+
 async function check(res: Response): Promise<Response> {
 	if (res.ok) return res;
 	let body: unknown = await res.json().catch(() => undefined);
+	let details =
+		typeof body === "object" && body !== null && !Array.isArray(body)
+			? (body as Record<string, unknown>)
+			: {};
 	let message =
-		typeof body === "object" &&
-		body !== null &&
-		"error" in body &&
-		typeof body.error === "string"
-			? body.error
-			: res.statusText;
-	throw Object.assign(new Error(`${message} (${res.status})`), {
+		typeof details.error === "string" ? details.error : res.statusText;
+	let error: ApiError = Object.assign(new Error(message), {
 		status: res.status,
+		code: typeof details.code === "string" ? details.code : undefined,
+		details,
 	});
+	throw error;
 }
 
 async function retry<T>(fn: () => Promise<T>): Promise<T> {

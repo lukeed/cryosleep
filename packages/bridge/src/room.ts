@@ -5,7 +5,7 @@ import * as peer from "./peer";
 import * as signal from "./signal";
 
 import type { Peer } from "./peer";
-import type { Event, PeerInfo, Signaling } from "./signal";
+import type { Closed, Event, Limits, PeerInfo, Signaling } from "./signal";
 
 const API = "https://api.cryosleep.dev";
 const WEB = "https://cryosleep.dev";
@@ -42,7 +42,10 @@ export type Room = {
 	claim(): void;
 	handoff(to: string): void;
 	close(): void;
-	readonly closed: Promise<number>;
+	/** What the room allows: how many people, and when a free room closes. */
+	limits: Limits;
+	/** Resolves when the room closes this connection, with why. */
+	readonly closed: Promise<Closed>;
 };
 
 async function hex(text: string): Promise<string> {
@@ -171,6 +174,7 @@ export async function join(
 			for (let p of peers.values()) p.close();
 			s.close();
 		},
+		limits: s.limits,
 		closed: s.closed,
 	};
 }
@@ -196,11 +200,20 @@ export async function create(options: Options = {}): Promise<Room> {
 	});
 	if (!res.ok) {
 		let body: unknown = await res.json().catch(() => undefined);
-		let message =
-			typeof body === "object" && body !== null && "error" in body
-				? String(body.error)
-				: res.statusText;
-		throw new Error(`Cannot open a room: ${message} (${res.status})`);
+		let details =
+			typeof body === "object" && body !== null && !Array.isArray(body)
+				? (body as Record<string, unknown>)
+				: {};
+		throw Object.assign(
+			new Error(
+				typeof details.error === "string" ? details.error : res.statusText,
+			),
+			{
+				status: res.status,
+				code: typeof details.code === "string" ? details.code : undefined,
+				details,
+			},
+		);
 	}
 	return join(secret, options);
 }
