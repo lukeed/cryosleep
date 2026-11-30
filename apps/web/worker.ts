@@ -68,19 +68,19 @@ const CARDS: { pattern: RegExp; card: Card }[] = [
 		},
 	},
 	{
+		pattern: /^\/d\/crew$/,
+		card: {
+			title: "Two seats, one machine",
+			description: "Share a running machine's terminals, live, peer to peer.",
+			image: "/og/room.png",
+		},
+	},
+	{
 		pattern: /^\/d\/[a-z]+$/,
 		card: {
 			title: "A demo machine, ready to thaw",
 			description: "It thaws in your browser, mid-command. No install.",
 			image: "/og/pod.png",
-		},
-	},
-	{
-		pattern: /^\/crew$/,
-		card: {
-			title: "Two seats, one machine",
-			description: "Share a running machine's terminals, live, peer to peer.",
-			image: "/og/room.png",
 		},
 	},
 	{

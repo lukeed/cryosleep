@@ -56,7 +56,6 @@ beforeAll(async () => {
 					"/b/*",
 					"/d/*",
 					"/r",
-					"/crew",
 					"/e",
 				],
 				routerConfig: { has_user_worker: true },
@@ -153,7 +152,7 @@ describe("web worker", () => {
 
 		let page = await (await mf.dispatchFetch(`${base}/d/blackbox`)).text();
 		expect(meta(page, "og:title")).toBe("A demo machine, ready to thaw");
-		let crew = await (await mf.dispatchFetch(`${base}/crew`)).text();
+		let crew = await (await mf.dispatchFetch(`${base}/d/crew`)).text();
 		expect(meta(crew, "og:title")).toBe("Two seats, one machine");
 	});
 
