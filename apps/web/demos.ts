@@ -18,13 +18,19 @@ const INDEX = join(ROOT, "src/demos.json");
 const WEB = "https://cryosleep.dev";
 const MEMORY = 256;
 const SIZE = { cols: 100, rows: 30 };
-/** The shell asks where the cursor is before each prompt, and waits for the answer. */
+/**
+ * The shell asks where the cursor is before each prompt, and waits for the
+ * answer.
+ */
 const ASKS_CURSOR = "\x1b[6n";
 const PROMPT = /⇒/;
 
 /** A terminal session the script types into, and reads back. */
 type Session = {
-	/** Types `line`, then waits for `until` in what follows it: by default, the next prompt. */
+	/**
+	 * Types `line`, then waits for `until` in what follows it: by default, the
+	 * next prompt.
+	 */
 	run(line: string, until?: RegExp): Promise<void>;
 	wait(pattern: RegExp): Promise<void>;
 };
@@ -73,7 +79,10 @@ async function write(
 	}
 }
 
-/** Boots from the site's own copy of the distro: a pod restores only where the image looks exactly as it did at the freeze, over the same kind of source. */
+/**
+ * Boots from the site's own copy of the distro: a pod restores only where the
+ * image looks exactly as it did at the freeze, over the same kind of source.
+ */
 async function boot(distro: Manifest.Distro): Promise<KernelInstance> {
 	let vm = await createKernel({ distro: distro.url, memoryMiB: MEMORY });
 	await vm.exec("true");
@@ -104,7 +113,10 @@ another computer. The counter carries on there, from
 the number it stopped at.
 `;
 
-/** Frozen mid-command: a counter that keeps counting after it thaws, with `readme` above it. */
+/**
+ * Frozen mid-command: a counter that keeps counting after it thaws, with
+ * `readme` above it.
+ */
 async function counter(
 	distro: Manifest.Distro,
 	readme: string,
@@ -202,7 +214,7 @@ let demos: Record<string, Demo> = {
 		}),
 	),
 };
-await writeFile(INDEX, `${JSON.stringify(demos, null, 2)}\n`);
+await writeFile(INDEX, `${JSON.stringify(demos, null, "\t")}\n`);
 console.log(`~> src/demos.json (unkernel ${meta.version})`);
 console.log("\nUpload, then deploy:");
 for (let d of Object.values(demos))

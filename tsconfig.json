@@ -1,31 +1,31 @@
 {
-  "compilerOptions": {
-    "strict": true,
-    "target": "es2024",
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "customConditions": ["node"],
-    "lib": ["es2024", "dom", "dom.iterable"],
-    "types": ["bun"],
-    "resolveJsonModule": true,
-    "verbatimModuleSyntax": true,
-    "forceConsistentCasingInFileNames": true,
-    "skipLibCheck": true,
-    "noEmit": true,
-    "paths": {
-      "@cryosleep/pod/key": ["./packages/pod/src/key.ts"],
-      "@cryosleep/wisp/*": ["./packages/wisp/src/*.ts"],
-      "@cryosleep/*": ["./packages/*/src/index.ts"]
-    }
-  },
-  "include": [
-    "packages/*/src",
-    "apps/web/src/**/*.test.ts",
-    "apps/web/og.ts",
-    "apps/web/demos.ts",
-    "apps/docs/*.ts",
-    "apps/docs/assets/*.ts",
-    "testing",
-    "build.ts"
-  ]
+	"compilerOptions": {
+		"strict": true,
+		"target": "es2024",
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"customConditions": ["node"],
+		"lib": ["es2024", "dom", "dom.iterable"],
+		"types": ["bun"],
+		"resolveJsonModule": true,
+		"verbatimModuleSyntax": true,
+		"forceConsistentCasingInFileNames": true,
+		"skipLibCheck": true,
+		"noEmit": true,
+		"paths": {
+			"@cryosleep/pod/key": ["./packages/pod/src/key.ts"],
+			"@cryosleep/wisp/*": ["./packages/wisp/src/*.ts"],
+			"@cryosleep/*": ["./packages/*/src/index.ts"]
+		}
+	},
+	"include": [
+		"packages/*/src",
+		"apps/web/src/**/*.test.ts",
+		"apps/web/og.ts",
+		"apps/web/demos.ts",
+		"apps/docs/*.ts",
+		"apps/docs/assets/*.ts",
+		"testing",
+		"build.ts"
+	]
 }

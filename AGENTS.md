@@ -6,7 +6,7 @@ Running Linux machines (unkernel, in the browser or Node) that freeze into encry
 
 Before every commit:
 
-1. `bun fmt --check` passes.
+1. `bun fmt --check` passes. It runs [tidy](https://tidy.lukeed.com) (`fmt.ts`, config in `tidy.jsonc`) on every file git knows except SVGs, which are pixel art that tidy would put one shape to a line. `bun fmt` rewrites them.
 2. Type checks pass: `bun check`, `bun check -p apps/api`, `bun check -p apps/tcp`, `bun check -p apps/web`, `bun check -p apps/web/tsconfig.worker.json`.
 3. `bun run build` and `bun run --cwd apps/docs build` pass.
 4. `bun test` passes. It boots real VMs, runs the API in Miniflare, and drives headless Chromium (`bunx playwright install chromium` once). About a minute.
@@ -46,7 +46,7 @@ The web app is Solid 2.0. `onSettled` returns its cleanup function (`onCleanup` 
 
 ## Docs
 
-`apps/docs` is a [bongo](https://bongo.build) site, served at `cryosleep.dev/docs/`: one page per package in `content/`, plus an intro and a quick start. `$site.url` ends in `/docs/`, so every link and asset path starts with `/docs/`. `bun run --cwd apps/web build` builds it and copies it into the web app's `dist/docs/`, so the web worker serves it as static assets. `bun run --cwd apps/docs dev` serves it alone while you write. The tempura templates (`*.hbs`) are in `.prettierignore`: no formatter parses them.
+`apps/docs` is a [bongo](https://bongo.build) site, served at `cryosleep.dev/docs/`: one page per package in `content/`, plus an intro and a quick start. `$site.url` ends in `/docs/`, so every link and asset path starts with `/docs/`. `bun run --cwd apps/web build` builds it and copies it into the web app's `dist/docs/`, so the web worker serves it as static assets. `bun run --cwd apps/docs dev` serves it alone while you write.
 
 Write the docs in plain technical English, the same as bongo's own. A package page starts with its install command, what it does, and its demo link, then its API. When a package's API changes, change its page in the same commit.
 
@@ -60,7 +60,7 @@ The web app counts page views and eight custom events with [crowne](https://crow
 
 ## Deploy
 
-A push to `main` deploys: `.github/workflows/ci.yml` runs Verify, then builds the web app, applies D1 migrations and runs `wrangler deploy` for `apps/api` (`api.cryosleep.dev`), `apps/tcp` (`tcp.cryosleep.dev`) and `apps/web` (`cryosleep.dev`). `mise.toml` pins bun and Node for CI, and `mise.lock` holds their checksums: after a pin change, run `mise lock --platform linux-x64,macos-arm64`.
+A push to `main` deploys: `.github/workflows/ci.yml` runs Verify, then builds the web app, applies D1 migrations and runs `wrangler deploy` for `apps/api` (`api.cryosleep.dev`), `apps/tcp` (`tcp.cryosleep.dev`) and `apps/web` (`cryosleep.dev`). `mise.toml` pins bun, Node and tidy for CI, and `mise.lock` holds their checksums: after a pin change, run `mise lock --platform linux-x64,macos-arm64`.
 
 The GitHub repo holds `CLOUDFLARE_API_TOKEN` (a user token, "cryosleep GitHub Actions": Workers Scripts Write and D1 Write on the account, Workers Routes Write on the `cryosleep.dev` zone), `CLOUDFLARE_ACCOUNT_ID`, and the variable `TURNSTILE_SITE` (the widget's public site key). Agents cannot delete Cloudflare tokens: reuse this one rather than make another.
 
