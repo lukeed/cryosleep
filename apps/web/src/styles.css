@@ -743,6 +743,10 @@ footer {
 	gap: 2px;
 }
 
+.bar-actions > .status + .button {
+	margin-left: 8px;
+}
+
 .screen {
 	position: absolute;
 	inset: 0;
@@ -1378,7 +1382,7 @@ footer {
 .handoff .row {
 	flex-wrap: wrap;
 	justify-content: flex-start;
-	margin: 0 0 0 calc(-16px);
+	margin: 0 0 0 -13px;
 }
 
 .handoff .hint,
@@ -1394,7 +1398,7 @@ footer {
 }
 
 .resume .button.ghost {
-	margin-left: -16px;
+	margin-left: -13px;
 }
 
 .center {
