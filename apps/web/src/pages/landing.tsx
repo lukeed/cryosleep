@@ -328,11 +328,14 @@ export function Landing() {
 				<h2>Ecosystem</h2>
 				<span class="label">{PACKAGES.length} packages</span>
 			</div>
-			<p class="section-lead">
-				cryosleep is a set of packages you can build with, in the browser, in
-				Node or Bun, and in CI. This site is made from them. Each card says what
-				one does and how to install it, and opens a demo of it.
-			</p>
+			<div class="section-lead">
+				<p>
+					cryosleep is a set of packages you can compose with for use in
+					browsers, Node, Bun, Deno, or any CI system. This site and its
+					examples are made using these packages.
+				</p>
+				<p>Each card below explains a package &amp; includes its own demo.</p>
+			</div>
 			<section class="ecosystem">
 				<For each={PACKAGES}>
 					{(p) => (

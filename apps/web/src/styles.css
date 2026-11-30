@@ -561,6 +561,10 @@ a:hover {
 	color: var(--muted);
 }
 
+.section-lead p {
+	margin: 0 0 8px;
+}
+
 .section-head {
 	display: flex;
 	align-items: baseline;
