@@ -59,7 +59,10 @@ type Family = { id: string; started: number };
 
 const FAMILIES_PER_USER = 10;
 
-/** The GitHub user behind a token, only when GitHub issued that token to this OAuth app. */
+/**
+ * The GitHub user behind a token, only when GitHub issued that token to this
+ * OAuth app.
+ */
 async function appUser(env: Env, token: string): Promise<GitHubUser> {
 	let res = await fetch(
 		`https://api.github.com/applications/${env.GITHUB_CLIENT_ID}/token`,
@@ -166,7 +169,10 @@ export async function start(request: Request, env: Env): Promise<Response> {
 	});
 }
 
-/** GET /auth/github/callback: finishes sign-in, sets the refresh cookie, and returns to the web app. */
+/**
+ * GET /auth/github/callback: finishes sign-in, sets the refresh cookie, and
+ * returns to the web app.
+ */
 export async function callback(request: Request, env: Env): Promise<Response> {
 	let params = new URL(request.url).searchParams;
 	let code = params.get("code");
@@ -207,7 +213,10 @@ export async function callback(request: Request, env: Env): Promise<Response> {
 	return new Response(null, { status: 302, headers });
 }
 
-/** POST /auth/token { github_token }: the CLI's sign-in, after GitHub's device flow. Only tokens GitHub issued to this app count. */
+/**
+ * POST /auth/token { github_token }: the CLI's sign-in, after GitHub's device
+ * flow. Only tokens GitHub issued to this app count.
+ */
 export async function token(request: Request, env: Env): Promise<Response> {
 	let body = await http.body(request);
 	if (typeof body.github_token !== "string")
@@ -220,8 +229,9 @@ export async function token(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * POST /auth/refresh: swaps a refresh token (the cookie, or `refresh` in the body) for a new pair. A token is claimed
- * once; a reuse after the grace window means it was stolen, so its whole family is revoked.
+ * POST /auth/refresh: swaps a refresh token (the cookie, or `refresh` in the
+ * body) for a new pair. A token is claimed once; a reuse after the grace window
+ * means it was stolen, so its whole family is revoked.
  */
 export async function refresh(request: Request, env: Env): Promise<Response> {
 	let fromCookie = read(request, COOKIE);

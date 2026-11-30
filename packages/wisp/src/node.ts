@@ -5,7 +5,10 @@ import type { IncomingMessage } from "node:http";
 import type { Session } from "./server";
 
 export type Options = server.Options<IncomingMessage> & {
-	/** How to open sockets. @default `node:net` and `node:dgram`, refusing local addresses unless `local` */
+	/**
+	 * How to open sockets. @default `node:net` and `node:dgram`, refusing local
+	 * addresses unless `local`
+	 */
 	dialer?: server.Dialer;
 };
 
@@ -45,8 +48,11 @@ function bytes(data: unknown): Uint8Array | undefined {
 }
 
 /**
- * Picks the WebSocket subprotocol for `ws`'s `handleProtocols` option: the first one offered, which marks a Wisp v2 client.
- * @example new WebSocketServer({ noServer: true, handleProtocols: node.protocol })
+ * Picks the WebSocket subprotocol for `ws`'s `handleProtocols` option: the
+ * first one offered, which marks a Wisp v2 client.
+ *
+ * @example
+ * 	new WebSocketServer({ noServer: true, handleProtocols: node.protocol });
  */
 export function protocol(offered: Set<string>): string | false {
 	for (let p of offered) return p;
@@ -54,11 +60,13 @@ export function protocol(offered: Set<string>): string | false {
 }
 
 /**
- * A Wisp server for Node with the `ws` package. Pass `protocol` as `handleProtocols`, so v2 clients get their subprotocol.
+ * A Wisp server for Node with the `ws` package. Pass `protocol` as
+ * `handleProtocols`, so v2 clients get their subprotocol.
+ *
  * @example
- * let wisp = node.create();
- * let wss = new WebSocketServer({ server, handleProtocols: node.protocol });
- * wss.on("connection", (ws, req) => wisp.accept(ws, req));
+ * 	let wisp = node.create();
+ * 	let wss = new WebSocketServer({ server, handleProtocols: node.protocol });
+ * 	wss.on("connection", (ws, req) => wisp.accept(ws, req));
  */
 export function create(options: Options = {}): Wisp {
 	let wisp = server.create(options.dialer ?? dial.dialer, options);

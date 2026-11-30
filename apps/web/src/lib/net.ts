@@ -10,7 +10,10 @@ export type Options = {
 	/** A DNS-over-HTTPS endpoint that answers `application/dns-json`. */
 	doh: string;
 	fetch?: typeof fetch;
-	/** Whether the guest may reach out now. Checked at each lookup and connection. @default always */
+	/**
+	 * Whether the guest may reach out now. Checked at each lookup and connection. @default
+	 * always
+	 */
 	allow?(): boolean;
 	/** Hears each lookup, connection and transfer, to show what a machine does. */
 	observe?(event: Event): void;
@@ -18,7 +21,10 @@ export type Options = {
 
 export type State = "blocked" | "allowed" | "failed";
 
-/** What the guest did. `name` is the DNS name an address came from, when it came from a lookup. */
+/**
+ * What the guest did. `name` is the DNS name an address came from, when it came
+ * from a lookup.
+ */
 export type Event =
 	| { type: "lookup"; name: string; state: State }
 	| {
@@ -66,8 +72,15 @@ function blocked(): Error {
 }
 
 /**
- * A guest network over Wisp: TCP through `url`, DNS over HTTPS. One WebSocket carries every connection; it opens with the first one and again after it drops. `allow` can turn it off and on while the machine runs, and `observe` hears everything the guest tries.
- * @example createKernel({ net: new NetStack({ backend: net.backend({ url, token, doh }) }) })
+ * A guest network over Wisp: TCP through `url`, DNS over HTTPS. One WebSocket
+ * carries every connection; it opens with the first one and again after it
+ * drops. `allow` can turn it off and on while the machine runs, and `observe`
+ * hears everything the guest tries.
+ *
+ * @example
+ * 	createKernel({
+ * 		net: new NetStack({ backend: net.backend({ url, token, doh }) }),
+ * 	});
  */
 export function backend(options: Options): NetBackend {
 	let go = options.fetch ?? fetch;

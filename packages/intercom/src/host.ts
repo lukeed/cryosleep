@@ -5,7 +5,10 @@ import type { Pty } from "unkernel";
 import type { Channel } from "./channel";
 import type { Session } from "./types";
 
-/** What the host needs from a machine: unkernel's KernelInstance or WorkerKernel. */
+/**
+ * What the host needs from a machine: unkernel's KernelInstance or
+ * WorkerKernel.
+ */
 export type Machine = {
 	spawn(
 		file?: string,
@@ -19,21 +22,33 @@ export type Machine = {
 };
 
 export type Options = {
-	/** Bytes of output kept per session for viewers who join later. @default 262144 */
+	/**
+	 * Bytes of output kept per session for viewers who join later. @default
+	 * 262144
+	 */
 	scrollback?: number;
 	/** The most sessions at once. @default 9 */
 	limit?: number;
-	/** How long after a viewer's last key they still count as typing, in ms. @default 1500 */
+	/**
+	 * How long after a viewer's last key they still count as typing, in ms. @default
+	 * 1500
+	 */
 	typing?: number;
 };
 
 export type Host = {
 	/** Serves one viewer over `channel` until it closes. */
 	join(channel: Channel): void;
-	/** Takes over detachable sessions that already run in the guest, as after a restore. */
+	/**
+	 * Takes over detachable sessions that already run in the guest, as after a
+	 * restore.
+	 */
 	adopt(ids: string[]): Promise<void>;
 	sessions(): Session[];
-	/** Stops sharing and closes every channel. The sessions keep running in the guest, so another host can adopt them. */
+	/**
+	 * Stops sharing and closes every channel. The sessions keep running in the
+	 * guest, so another host can adopt them.
+	 */
 	close(): Promise<void>;
 };
 
@@ -71,7 +86,10 @@ type Shared = {
 const ESC = 0x1b;
 const BEL = 0x07;
 
-/** The length of the terminal query at `i` (cursor position, status, device attributes, a color), or 0. A terminal answers each one as typed input. */
+/**
+ * The length of the terminal query at `i` (cursor position, status, device
+ * attributes, a color), or 0. A terminal answers each one as typed input.
+ */
 function query(b: Uint8Array, i: number): number {
 	if (b[i] !== ESC) return 0;
 	if (b[i + 1] === 0x5b) {
@@ -90,7 +108,11 @@ function query(b: Uint8Array, i: number): number {
 	return 0;
 }
 
-/** Scrollback as one buffer, without the queries in it: they were answered when they were live, and a terminal replaying them would answer again, into the program's input. */
+/**
+ * Scrollback as one buffer, without the queries in it: they were answered when
+ * they were live, and a terminal replaying them would answer again, into the
+ * program's input.
+ */
 function history(scrollback: Uint8Array[]): Uint8Array {
 	let all = joined(
 		scrollback,
@@ -130,8 +152,13 @@ function record(value: unknown): Record<string, unknown> | undefined {
 }
 
 /**
- * Shares the terminals of `vm` with any number of viewers. Each session is one guest pty; every viewer of it sees the same screen, and the size is the smallest among them.
- * @example let h = intercom.host(vm); h.join(channel);
+ * Shares the terminals of `vm` with any number of viewers. Each session is one
+ * guest pty; every viewer of it sees the same screen, and the size is the
+ * smallest among them.
+ *
+ * @example
+ * 	let h = intercom.host(vm);
+ * 	h.join(channel);
  */
 export function host(vm: Machine, options: Options = {}): Host {
 	let { scrollback = 256 * 1024, limit = 9, typing = 1500 } = options;

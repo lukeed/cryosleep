@@ -6,7 +6,10 @@ import type { Env } from "./env";
 
 const ID = /^[0-9a-f]{64}$/;
 
-/** POST /api/rooms { id }: opens a room. The id is sha256(sha256(secret)); the secret stays in the link. */
+/**
+ * POST /api/rooms { id }: opens a room. The id is sha256(sha256(secret)); the
+ * secret stays in the link.
+ */
 export async function create(request: Request, env: Env): Promise<Response> {
 	let who =
 		(await auth.principal(request, env)) ??

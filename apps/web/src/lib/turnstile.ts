@@ -28,8 +28,13 @@ function load(): Promise<Turnstile> {
 const LIMIT = 60_000;
 
 /**
- * A fresh Turnstile token for an anonymous action, from a widget rendered into `el`. While the person must act, `el` carries `data-asking`. Each call renders a new widget and removes it when it ends; it fails after a minute without an answer.
- * @example let t = await turnstile.challenge(div);
+ * A fresh Turnstile token for an anonymous action, from a widget rendered into
+ * `el`. While the person must act, `el` carries `data-asking`. Each call
+ * renders a new widget and removes it when it ends; it fails after a minute
+ * without an answer.
+ *
+ * @example
+ * 	let t = await turnstile.challenge(div);
  */
 export async function challenge(el: HTMLElement): Promise<string> {
 	let api = await load();

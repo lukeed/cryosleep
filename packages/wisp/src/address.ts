@@ -1,4 +1,7 @@
-/** The 16 bytes of an IPv6 literal (with an IPv4 dotted tail or not), or `undefined`. */
+/**
+ * The 16 bytes of an IPv6 literal (with an IPv4 dotted tail or not), or
+ * `undefined`.
+ */
 function v6(input: string): Uint8Array | undefined {
 	let s = input
 		.replace(/^\[|\]$/g, "")
@@ -61,8 +64,13 @@ function public4(b: Uint8Array): boolean {
 }
 
 /**
- * Whether an IP literal is a public internet address: not loopback, private, link-local, shared, documentation, multicast or reserved. IPv4 inside IPv6 (mapped, NAT64) is judged as IPv4. Returns `undefined` for anything that is not an IP literal.
- * @example address.isPublic("10.0.0.1") // false
+ * Whether an IP literal is a public internet address: not loopback, private,
+ * link-local, shared, documentation, multicast or reserved. IPv4 inside IPv6
+ * (mapped, NAT64) is judged as IPv4. Returns `undefined` for anything that is
+ * not an IP literal.
+ *
+ * @example
+ * 	address.isPublic("10.0.0.1"); // false
  */
 export function isPublic(ip: string): boolean | undefined {
 	let four = v4(ip);
@@ -93,8 +101,11 @@ export function isPublic(ip: string): boolean | undefined {
 }
 
 /**
- * Whether a host name is local by name alone: `localhost`, a `.localhost` name, or a non-public IP literal.
- * @example address.isLocal("db.localhost") // true
+ * Whether a host name is local by name alone: `localhost`, a `.localhost` name,
+ * or a non-public IP literal.
+ *
+ * @example
+ * 	address.isLocal("db.localhost"); // true
  */
 export function isLocal(host: string): boolean {
 	let name = host.toLowerCase().replace(/\.$/, "");

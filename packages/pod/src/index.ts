@@ -22,7 +22,10 @@ export type Manifest = {
 	/** Guest memory in MiB. */
 	memory: number;
 	cpus: number;
-	/** Detachable terminal sessions to attach to after a restore. Defaults to the ones the snapshot lists. */
+	/**
+	 * Detachable terminal sessions to attach to after a restore. Defaults to the
+	 * ones the snapshot lists.
+	 */
 	sessions: string[];
 };
 
@@ -69,15 +72,20 @@ export type Options = {
 
 /**
  * A new pod key: an age identity, safe to put in a URL fragment.
- * @example let k = await pod.key(); // "AGE-SECRET-KEY-1..."
+ *
+ * @example
+ * 	let k = await pod.key(); // "AGE-SECRET-KEY-1..."
  */
 export function key(): Promise<string> {
 	return age.generateIdentity();
 }
 
 /**
- * A pod for `snapshot`, with the running unkernel version and the given distro and sessions.
- * @example let p = pod.create(await vm.snapshot(), { distro, sessions: [pty.sessionId] });
+ * A pod for `snapshot`, with the running unkernel version and the given distro
+ * and sessions.
+ *
+ * @example
+ * 	let p = pod.create(await vm.snapshot(), { distro, sessions: [pty.sessionId] });
  */
 export function create(snapshot: KernelSnapshot, options: Options = {}): Pod {
 	return {
@@ -138,8 +146,11 @@ async function sha256(text: string): Promise<string> {
 }
 
 /**
- * The metadata a server may see: a hash of the kernel build, the distro name, memory and CPUs.
- * @example await pod.describe(p.manifest)
+ * The metadata a server may see: a hash of the kernel build, the distro name,
+ * memory and CPUs.
+ *
+ * @example
+ * 	await pod.describe(p.manifest);
  */
 export async function describe(manifest: Manifest): Promise<Public> {
 	return {
@@ -171,7 +182,9 @@ function container(p: Pod): ReadableStream<Uint8Array> {
 
 /**
  * Compresses and encrypts a pod. Without `secret`, a new key is made.
- * @example let { stream, key } = await pod.seal(p);
+ *
+ * @example
+ * 	let { stream, key } = await pod.seal(p);
  */
 export async function seal(p: Pod, secret?: string): Promise<Sealed> {
 	let identity = secret ?? (await key());
@@ -215,8 +228,11 @@ function isManifest(value: unknown): value is Manifest {
 }
 
 /**
- * Decrypts and reads a pod. Rejects a wrong key, a damaged file, or another format.
- * @example let p = await pod.open(response.body, key);
+ * Decrypts and reads a pod. Rejects a wrong key, a damaged file, or another
+ * format.
+ *
+ * @example
+ * 	let p = await pod.open(response.body, key);
  */
 export async function open(
 	input: ReadableStream<Uint8Array> | Uint8Array | Blob,
@@ -250,8 +266,11 @@ export async function open(
 }
 
 /**
- * Why `manifest` cannot resume with this build, or `undefined` when it can. The kernel itself checks the exact build at restore.
- * @example let why = pod.mismatch(p.manifest);
+ * Why `manifest` cannot resume with this build, or `undefined` when it can. The
+ * kernel itself checks the exact build at restore.
+ *
+ * @example
+ * 	let why = pod.mismatch(p.manifest);
  */
 export function mismatch(manifest: Manifest): string | undefined {
 	if (manifest.kernel.unkernel !== meta.version)

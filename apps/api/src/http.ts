@@ -11,7 +11,9 @@ export class HttpError extends Error {
 
 /**
  * A JSON response.
- * @example return http.json({ id }, 201);
+ *
+ * @example
+ * 	return http.json({ id }, 201);
  */
 export function json(
 	data: unknown,
@@ -22,8 +24,11 @@ export function json(
 }
 
 /**
- * Throws a client-visible error; the router turns it into `{ error }` with this status.
- * @example http.fail(404, "No such pod");
+ * Throws a client-visible error; the router turns it into `{ error }` with this
+ * status.
+ *
+ * @example
+ * 	http.fail(404, "No such pod");
  */
 export function fail(status: number, message: string): never {
 	throw new HttpError(status, message);
@@ -31,7 +36,9 @@ export function fail(status: number, message: string): never {
 
 /**
  * The request body as JSON, or a 400.
- * @example let body = await http.body(request);
+ *
+ * @example
+ * 	let body = await http.body(request);
  */
 export async function body(request: Request): Promise<Record<string, unknown>> {
 	try {
@@ -45,8 +52,11 @@ export async function body(request: Request): Promise<Record<string, unknown>> {
 }
 
 /**
- * Adds CORS headers for the web app. Only the auth routes allow credentials (the refresh cookie).
- * @example return http.cors(request, env, response, { credentials: true });
+ * Adds CORS headers for the web app. Only the auth routes allow credentials
+ * (the refresh cookie).
+ *
+ * @example
+ * 	return http.cors(request, env, response, { credentials: true });
  */
 export function cors(
 	request: Request,

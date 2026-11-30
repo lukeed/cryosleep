@@ -5,11 +5,17 @@ import type { Server as Bun, ServerWebSocket, WebSocketHandler } from "bun";
 import type { Session } from "./server";
 
 export type Options = server.Options<Request> & {
-	/** How to open sockets. @default `node:net` and `node:dgram`, refusing local addresses unless `local` */
+	/**
+	 * How to open sockets. @default `node:net` and `node:dgram`, refusing local
+	 * addresses unless `local`
+	 */
 	dialer?: server.Dialer;
 };
 
-/** What each Bun WebSocket carries: the request, the version, and its session once open. */
+/**
+ * What each Bun WebSocket carries: the request, the version, and its session
+ * once open.
+ */
 export type Data = {
 	request: Request;
 	v2: boolean;
@@ -18,7 +24,10 @@ export type Data = {
 };
 
 export type Wisp = {
-	/** Upgrades `request` to a Wisp WebSocket. Returns `false` when it is not a WebSocket request. */
+	/**
+	 * Upgrades `request` to a Wisp WebSocket. Returns `false` when it is not a
+	 * WebSocket request.
+	 */
 	upgrade(request: Request, bun: Bun<Data>): boolean;
 	/** The `websocket` handlers for `Bun.serve`. */
 	websocket: WebSocketHandler<Data>;
@@ -39,9 +48,10 @@ function socket(ws: ServerWebSocket<Data>): server.Socket {
 
 /**
  * A Wisp server for `Bun.serve`.
+ *
  * @example
- * let wisp = bun.create({ motd: "hi" });
- * Bun.serve({ fetch: (req, srv) => (wisp.upgrade(req, srv) ? undefined : new Response("ok")), websocket: wisp.websocket });
+ * 	let wisp = bun.create({ motd: "hi" });
+ * 	Bun.serve({ fetch: (req, srv) => (wisp.upgrade(req, srv) ? undefined : new Response("ok")), websocket: wisp.websocket });
  */
 export function create(options: Options = {}): Wisp {
 	let wisp = server.create(options.dialer ?? dial.dialer, options);

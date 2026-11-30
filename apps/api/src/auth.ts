@@ -12,7 +12,10 @@ export const ACCESS_TTL = 15 * 60;
 export const REFRESH_TTL = 30 * 86_400;
 /** A sign-in lasts at most this long, however often it is refreshed. */
 export const SESSION_TTL = 90 * 86_400;
-/** A refresh token reused this soon after rotation is a second tab racing, not theft. */
+/**
+ * A refresh token reused this soon after rotation is a second tab racing, not
+ * theft.
+ */
 export const REUSE_GRACE = 30_000;
 
 /** Who is calling. */
@@ -44,7 +47,9 @@ function key(env: Keys): Uint8Array {
 
 /**
  * A signed token of type `typ` for `sub`, valid for `seconds`.
- * @example await auth.sign(env, "upload", podId, 7200, { owner })
+ *
+ * @example
+ * 	await auth.sign(env, "upload", podId, 7200, { owner });
  */
 export function sign(
 	env: Keys,
@@ -65,7 +70,9 @@ export function sign(
 
 /**
  * The claims of a token this API signed with type `typ`, or a 401.
- * @example let claims = await auth.verify(env, token, "upload");
+ *
+ * @example
+ * 	let claims = await auth.verify(env, token, "upload");
  */
 export async function verify(
 	env: Keys,
@@ -123,8 +130,11 @@ async function oidc(env: Env, token: string): Promise<Principal> {
 }
 
 /**
- * The caller from its bearer token: a user access token, or a GitHub Actions OIDC token. `undefined` without a token.
- * @example let who = await auth.principal(request, env);
+ * The caller from its bearer token: a user access token, or a GitHub Actions
+ * OIDC token. `undefined` without a token.
+ *
+ * @example
+ * 	let who = await auth.principal(request, env);
  */
 export async function principal(
 	request: Request,
@@ -151,7 +161,9 @@ export async function principal(
 
 /**
  * An anonymous caller who passed Turnstile, or a 401.
- * @example let who = await auth.anonymous(request, env);
+ *
+ * @example
+ * 	let who = await auth.anonymous(request, env);
  */
 export async function anonymous(
 	request: Request,
@@ -187,8 +199,11 @@ export async function anonymous(
 }
 
 /**
- * The quota key for an address: IPv4 as is, IPv6 by its /64, since one host gets a whole /64 to rotate through.
- * @example auth.network("2001:db8:1:2:3:4:5:6") // "2001:db8:1:2::/64"
+ * The quota key for an address: IPv4 as is, IPv6 by its /64, since one host
+ * gets a whole /64 to rotate through.
+ *
+ * @example
+ * 	auth.network("2001:db8:1:2:3:4:5:6"); // "2001:db8:1:2::/64"
  */
 export function network(ip: string): string {
 	if (!ip.includes(":")) return ip;
@@ -206,7 +221,9 @@ export function network(ip: string): string {
 
 /**
  * A random token and its SHA-256, for refresh tokens kept only as hashes.
- * @example let { token, hash } = await auth.secret();
+ *
+ * @example
+ * 	let { token, hash } = await auth.secret();
  */
 export async function secret(): Promise<{ token: string; hash: string }> {
 	let bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -219,7 +236,9 @@ export async function secret(): Promise<{ token: string; hash: string }> {
 
 /**
  * Hex SHA-256 of `text`.
- * @example await auth.sha256("abc")
+ *
+ * @example
+ * 	await auth.sha256("abc");
  */
 export async function sha256(text: string): Promise<string> {
 	let digest = await crypto.subtle.digest(

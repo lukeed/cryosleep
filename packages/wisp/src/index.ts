@@ -11,7 +11,10 @@ const PROTOCOL = "wisp-v2";
 const MAX_DATA = 64 * 1024;
 
 export type Options = {
-	/** The protocol version to ask for. A v2 client falls back to v1 when the server does not speak v2. @default 2 */
+	/**
+	 * The protocol version to ask for. A v2 client falls back to v1 when the
+	 * server does not speak v2. @default 2
+	 */
 	version?: 1 | 2;
 	/** Credentials for a server that asks for them (Wisp v2 only). */
 	auth?: Options.Auth;
@@ -30,7 +33,10 @@ export type Client = {
 	version: 1 | 2;
 	/** The server's message of the day, if it sent one. */
 	motd: string | undefined;
-	/** What the server agreed to: UDP streams, and a CONTINUE when a stream's connection opens. */
+	/**
+	 * What the server agreed to: UDP streams, and a CONTINUE when a stream's
+	 * connection opens.
+	 */
 	features: { udp: boolean; confirm: boolean };
 	/** The user the server accepted, when the client authenticated. */
 	user: string | undefined;
@@ -45,11 +51,20 @@ export type Client = {
 export namespace Client {
 	export type Stream = {
 		id: number;
-		/** Bytes from the remote end. It ends when the stream closes normally and errors with a `WispError` otherwise. */
+		/**
+		 * Bytes from the remote end. It ends when the stream closes normally and
+		 * errors with a `WispError` otherwise.
+		 */
 		readable: ReadableStream<Uint8Array>;
-		/** Bytes to the remote end, paced by the server's buffer. Closing it sends nothing: Wisp has no half-close. */
+		/**
+		 * Bytes to the remote end, paced by the server's buffer. Closing it sends
+		 * nothing: Wisp has no half-close.
+		 */
 		writable: WritableStream<Uint8Array>;
-		/** Resolves when the server confirms the connection (or at once, without that extension); rejects when it fails. */
+		/**
+		 * Resolves when the server confirms the connection (or at once, without
+		 * that extension); rejects when it fails.
+		 */
 		opened: Promise<void>;
 		/** The close reason, once the stream is closed. */
 		closed: Promise<number>;
@@ -65,7 +80,10 @@ export namespace Client {
 	};
 }
 
-/** A stream or session that the other side closed with a reason other than a normal close. */
+/**
+ * A stream or session that the other side closed with a reason other than a
+ * normal close.
+ */
 export class WispError extends Error {
 	reason: number;
 	constructor(reason: number, message?: string) {
@@ -374,8 +392,12 @@ function attempt(
 }
 
 /**
- * Connects to a Wisp server, as v2 with a fallback to v1. Resolves once the server is ready for streams.
- * @example let c = await wisp.connect("wss://example.com/wisp/"); let s = c.tcp("example.com", 80);
+ * Connects to a Wisp server, as v2 with a fallback to v1. Resolves once the
+ * server is ready for streams.
+ *
+ * @example
+ * 	let c = await wisp.connect("wss://example.com/wisp/");
+ * 	let s = c.tcp("example.com", 80);
  */
 export async function connect(
 	url: string | URL,

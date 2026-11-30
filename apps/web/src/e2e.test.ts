@@ -106,7 +106,10 @@ function serveHost() {
 	});
 }
 
-/** A new browser page at `url`, signed in as ripley through the API's refresh cookie. */
+/**
+ * A new browser page at `url`, signed in as ripley through the API's refresh
+ * cookie.
+ */
 async function signedIn(url: string): Promise<Page> {
 	let res = await w.fetch("/auth/token", {
 		method: "POST",
@@ -138,7 +141,10 @@ async function signedIn(url: string): Promise<Page> {
 	return page;
 }
 
-/** Waits until the terminal echoes what is typed: right after a thaw, the first keys can arrive before the session is attached. */
+/**
+ * Waits until the terminal echoes what is typed: right after a thaw, the first
+ * keys can arrive before the session is attached.
+ */
 async function ready(page: Page): Promise<void> {
 	for (let i = 1; i <= 10; i++) {
 		await type(page, `echo ready-$((${i}*7))\n`);
@@ -199,7 +205,10 @@ async function typeIn(seat: Locator, text: string): Promise<void> {
 	await seat.page().keyboard.type(text);
 }
 
-/** A demo pod like `bun run demos` makes, sealed with the key the site ships for `name`. */
+/**
+ * A demo pod like `bun run demos` makes, sealed with the key the site ships for
+ * `name`.
+ */
 async function demo(name: string, line: string): Promise<Uint8Array> {
 	let vm = await createKernel({
 		distro: `${origin}${image.path}`,

@@ -33,13 +33,13 @@ Opening a room needs a signed-in `token`, or a `turnstile` response. The room's 
 let room = await bridge.join(bridge.parse(link)!, { name: "dallas" });
 
 bridge.view(room, {
-  name: "dallas",
-  client: (c) => show(c), // an intercom client of whoever hosts
+	name: "dallas",
+	client: (c) => show(c), // an intercom client of whoever hosts
 });
 
 bridge.follow(room, {
-  resume: (p) => shuttle.resume(p),
-  hosting: (h) => showYourOwn(h), // the machine was handed to you
+	resume: (p) => shuttle.resume(p),
+	hosting: (h) => showYourOwn(h), // the machine was handed to you
 });
 ```
 

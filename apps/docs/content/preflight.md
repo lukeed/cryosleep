@@ -58,10 +58,10 @@ npm install @cryosleep/preflight
 import * as preflight from "@cryosleep/preflight";
 
 let frozen = await preflight.build({
-  root: ".",
-  run: "npm ci && npm run build",
-  start: "npm run dev",
-  distro: "alpine",
+	root: ".",
+	run: "npm ci && npm run build",
+	start: "npm run dev",
+	distro: "alpine",
 });
 ```
 

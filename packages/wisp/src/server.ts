@@ -10,7 +10,10 @@ export { isLocal, isPublic } from "./address";
 /** Where a client wants a stream to go. */
 export type Target = { type: "tcp" | "udp"; host: string; port: number };
 
-/** One open TCP connection, as web streams. `cloudflare:sockets` sockets fit as they are. */
+/**
+ * One open TCP connection, as web streams. `cloudflare:sockets` sockets fit as
+ * they are.
+ */
 export type Conn = {
 	readable: ReadableStream<Uint8Array>;
 	writable: WritableStream<Uint8Array>;
@@ -24,7 +27,10 @@ export type Datagrams = {
 	close(): void;
 };
 
-/** How a runtime opens sockets. It throws an error with a `code` (like `ECONNREFUSED`) or a Wisp `reason` when it cannot. */
+/**
+ * How a runtime opens sockets. It throws an error with a `code` (like
+ * `ECONNREFUSED`) or a Wisp `reason` when it cannot.
+ */
 export type Dialer = {
 	tcp(target: Target, options: Dialer.Options): Promise<Conn>;
 	udp?(target: Target, options: Dialer.Options): Promise<Datagrams>;
@@ -42,16 +48,24 @@ export namespace Dialer {
 export type Socket = {
 	send(data: Uint8Array<ArrayBuffer>): void;
 	close(code?: number, reason?: string): void;
-	/** A promise while the socket has too much queued, `undefined` when it can take more. The session checks it before each DATA it sends. */
+	/**
+	 * A promise while the socket has too much queued, `undefined` when it can
+	 * take more. The session checks it before each DATA it sends.
+	 */
 	ready?(): Promise<void> | undefined;
 };
 
-/** What the hooks know about a session: the upgrade request, and the user once authenticated. */
+/**
+ * What the hooks know about a session: the upgrade request, and the user once
+ * authenticated.
+ */
 export type Meta<R> = { request: R; user: string | undefined };
 
 export type Options<R> = {
 	/**
-	 * Whether a stream may open. Return `true`, `false` (closes with `Reason.Blocked`) or a close reason.
+	 * Whether a stream may open. Return `true`, `false` (closes with
+	 * `Reason.Blocked`) or a close reason.
+	 *
 	 * @default only public addresses (see `local`)
 	 */
 	allow?(
@@ -62,7 +76,10 @@ export type Options<R> = {
 	auth?: Options.Auth<R>;
 	/** A message for clients to show, such as limits. */
 	motd?: string;
-	/** DATA packets buffered per TCP stream before the client must wait for a CONTINUE. @default 128 */
+	/**
+	 * DATA packets buffered per TCP stream before the client must wait for a
+	 * CONTINUE. @default 128
+	 */
 	buffer?: number;
 	/** Streams open at once in one session. @default 128 */
 	streams?: number;
@@ -70,9 +87,15 @@ export type Options<R> = {
 	timeout?: number;
 	/** Carry UDP streams when the dialer can. @default true */
 	udp?: boolean;
-	/** Allow loopback, private and link-local destinations. Only for trusted clients. @default false */
+	/**
+	 * Allow loopback, private and link-local destinations. Only for trusted
+	 * clients. @default false
+	 */
 	local?: boolean;
-	/** Counts bytes through a stream. Return `false` to close the stream with `Reason.Throttled`. */
+	/**
+	 * Counts bytes through a stream. Return `false` to close the stream with
+	 * `Reason.Throttled`.
+	 */
 	meter?(bytes: number, direction: "up" | "down", meta: Meta<R>): boolean;
 	/** Called once when the session ends, to save what `meter` counted. */
 	end?(meta: Meta<R>): void;
@@ -88,7 +111,10 @@ export namespace Options {
 			password: string,
 			request: R,
 		): boolean | Promise<boolean>;
-		/** The Ed25519 public key of `user` whose raw bytes hash (SHA-256) to `hash`, if any. */
+		/**
+		 * The Ed25519 public key of `user` whose raw bytes hash (SHA-256) to
+		 * `hash`, if any.
+		 */
 		key?(
 			user: string,
 			hash: Uint8Array,
@@ -99,11 +125,17 @@ export namespace Options {
 
 /** A Wisp server: give it each WebSocket that connects. */
 export type Server<R> = {
-	/** Runs a session over `socket`. `v2` is whether the client asked for a WebSocket subprotocol. */
+	/**
+	 * Runs a session over `socket`. `v2` is whether the client asked for a
+	 * WebSocket subprotocol.
+	 */
 	accept(socket: Socket, how: { v2: boolean; request: R }): Session;
 };
 
-/** One client's WebSocket. Feed it every binary message, and close it when the WebSocket closes. */
+/**
+ * One client's WebSocket. Feed it every binary message, and close it when the
+ * WebSocket closes.
+ */
 export type Session = {
 	receive(data: Uint8Array): void;
 	close(): void;
@@ -143,8 +175,12 @@ function reasonOf(err: unknown): number {
 }
 
 /**
- * A Wisp v2 server with v1 fallback, over any WebSocket and any way of opening sockets. Runtime adapters (`/bun`, `/node`, `/workers`) wrap this.
- * @example let server = wisp.create(dialer, { motd: "hi" }); let s = server.accept(socket, { v2: true, request });
+ * A Wisp v2 server with v1 fallback, over any WebSocket and any way of opening
+ * sockets. Runtime adapters (`/bun`, `/node`, `/workers`) wrap this.
+ *
+ * @example
+ * 	let server = wisp.create(dialer, { motd: "hi" });
+ * 	let s = server.accept(socket, { v2: true, request });
  */
 export function create<R>(dialer: Dialer, options: Options<R> = {}): Server<R> {
 	let {

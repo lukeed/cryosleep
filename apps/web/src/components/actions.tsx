@@ -79,7 +79,10 @@ function Working(props: { label: string; progress: number | null }) {
 	);
 }
 
-/** One slot in a popover that changes with the work: the action, its progress, then the link and Copy. */
+/**
+ * One slot in a popover that changes with the work: the action, its progress,
+ * then the link and Copy.
+ */
 function Slot(props: {
 	flow: Flow;
 	name: string;

@@ -39,8 +39,11 @@ function record(value: unknown): Record<string, unknown> | undefined {
 }
 
 /**
- * Joins a room's WebSocket with `proof` (sha256 of the secret) and waits for the welcome.
- * @example let s = await signal.connect(url, proof, { name: "alice", runs: true });
+ * Joins a room's WebSocket with `proof` (sha256 of the secret) and waits for
+ * the welcome.
+ *
+ * @example
+ * 	let s = await signal.connect(url, proof, { name: "alice", runs: true });
  */
 function info(id: string, r: Record<string, unknown>): PeerInfo {
 	return { id, name: String(r.name ?? ""), runs: r.runs !== false };

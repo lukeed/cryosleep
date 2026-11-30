@@ -58,7 +58,10 @@ function whole(value: unknown, min: number, max: number): value is number {
 	);
 }
 
-/** The public description rebuilt from validated fields only, so nothing else a client sends is stored or served. */
+/**
+ * The public description rebuilt from validated fields only, so nothing else a
+ * client sends is stored or served.
+ */
 function toPublic(value: unknown): PublicInfo | undefined {
 	if (typeof value !== "object" || value === null) return;
 	let v = value as Record<string, unknown>;
@@ -150,7 +153,10 @@ function info(row: Row) {
 	};
 }
 
-/** POST /api/pods { size, public }: starts an upload after the auth and quota checks. */
+/**
+ * POST /api/pods { size, public }: starts an upload after the auth and quota
+ * checks.
+ */
 export async function create(request: Request, env: Env): Promise<Response> {
 	let who =
 		(await auth.principal(request, env)) ??

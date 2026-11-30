@@ -59,8 +59,11 @@ async function must(
 }
 
 /**
- * Boots a distro, copies the project in, runs `run`, leaves a shell (and `start`) waiting, and freezes it.
- * @example let p = await preflight.build({ root: ".", run: "npm ci" });
+ * Boots a distro, copies the project in, runs `run`, leaves a shell (and
+ * `start`) waiting, and freezes it.
+ *
+ * @example
+ * 	let p = await preflight.build({ root: ".", run: "npm ci" });
  */
 export async function build(options: Build): Promise<Pod> {
 	let { distro = "debian", memory = 1024, web = WEB, log = () => {} } = options;
@@ -136,7 +139,9 @@ export async function build(options: Build): Promise<Pod> {
 
 /**
  * Builds the machine, as `build` does, and uploads it.
- * @example let { url } = await preflight.prepare({ root: ".", run: "npm ci", token: oidc });
+ *
+ * @example
+ * 	let { url } = await preflight.prepare({ root: ".", run: "npm ci", token: oidc });
  */
 export async function prepare(options: Options): Promise<Shared> {
 	let pod = await build(options);
@@ -150,7 +155,9 @@ export async function prepare(options: Options): Promise<Shared> {
 
 /**
  * Deletes the pods of a closed pull request.
- * @example await preflight.clean({ repo: "owner/name", pr: 12, token: oidc });
+ *
+ * @example
+ * 	await preflight.clean({ repo: "owner/name", pr: 12, token: oidc });
  */
 export async function clean(options: {
 	repo: string;

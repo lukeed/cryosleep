@@ -17,7 +17,10 @@ type Peer = {
 	name: string;
 	host: boolean;
 	joined: boolean;
-	/** Whether the peer's browser can run a machine, so it can take one in a hand-off. */
+	/**
+	 * Whether the peer's browser can run a machine, so it can take one in a
+	 * hand-off.
+	 */
 	runs: boolean;
 };
 
@@ -47,8 +50,10 @@ function peerId(): string {
 }
 
 /**
- * One bridge room: WebRTC signaling, host election and hand-off, and a relay for peers that cannot connect directly.
- * The link holds a secret s. The room id is sha256(sha256(s)), and joining sends sha256(s) as proof, so the server never learns s.
+ * One bridge room: WebRTC signaling, host election and hand-off, and a relay
+ * for peers that cannot connect directly. The link holds a secret s. The room
+ * id is sha256(sha256(s)), and joining sends sha256(s) as proof, so the server
+ * never learns s.
  */
 type Ice = { servers: unknown; until: number };
 
@@ -146,7 +151,10 @@ export class Room extends DurableObject<Env> {
 
 	#relay: { day: string; bytes: number; saved: number } | undefined;
 
-	/** Counts relayed bytes against the daily budget in memory, and saves the count every MiB. */
+	/**
+	 * Counts relayed bytes against the daily budget in memory, and saves the
+	 * count every MiB.
+	 */
 	#charge(bytes: number): boolean {
 		let day = new Date().toISOString().slice(0, 10);
 		if (this.#relay?.day !== day) {

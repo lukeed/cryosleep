@@ -32,8 +32,13 @@ function script(): Promise<string> {
 }
 
 /**
- * The TCP worker in Miniflare with a fresh D1. It checks tokens from the API test worker. `local` sets LOCAL_DEV: localhost origins, local destinations and any port.
- * @example let t = await worker({ local: true }); let c = await wisp.connect(t.url, { auth });
+ * The TCP worker in Miniflare with a fresh D1. It checks tokens from the API
+ * test worker. `local` sets LOCAL_DEV: localhost origins, local destinations
+ * and any port.
+ *
+ * @example
+ * 	let t = await worker({ local: true });
+ * 	let c = await wisp.connect(t.url, { auth });
  */
 export async function worker(
 	options: { local?: boolean } = {},

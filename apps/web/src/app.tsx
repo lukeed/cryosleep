@@ -15,7 +15,11 @@ const Open = lazy(() => import("./pages/open"), { export: "Open" });
 const Room = lazy(() => import("./pages/room"), { export: "Room" });
 const Crew = lazy(() => import("./pages/crew"), { export: "Crew" });
 
-/** Routes by path: /b/<id> opens a shared machine, /d/<name> a demo, /d/crew seats two people at one machine, /r joins a room, anything else is the front page. */
+/**
+ * Routes by path: /b/<id> opens a shared machine, /d/<name> a demo, /d/crew
+ * seats two people at one machine, /r joins a room, anything else is the front
+ * page.
+ */
 export function App() {
 	let path = location.pathname;
 	return (

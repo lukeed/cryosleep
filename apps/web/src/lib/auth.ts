@@ -14,7 +14,9 @@ export { user };
 
 /**
  * Swaps the refresh cookie for a short-lived access token, kept only in memory.
- * @example await auth.refresh();
+ *
+ * @example
+ * 	await auth.refresh();
  */
 export async function refresh(): Promise<string | undefined> {
 	let res = await fetch(`${API}/auth/refresh`, {
@@ -38,7 +40,9 @@ export async function refresh(): Promise<string | undefined> {
 
 /**
  * A valid access token when signed in, renewed shortly before it expires.
- * @example let t = await auth.token();
+ *
+ * @example
+ * 	let t = await auth.token();
  */
 export async function token(): Promise<string | undefined> {
 	if (access && access.until > Date.now() + 30_000) return access.token;
@@ -46,8 +50,11 @@ export async function token(): Promise<string | undefined> {
 }
 
 /**
- * Signs in with GitHub and comes back here. The URL fragment (a pod or room key) never goes to the server, so it waits in sessionStorage.
- * @example auth.signIn();
+ * Signs in with GitHub and comes back here. The URL fragment (a pod or room
+ * key) never goes to the server, so it waits in sessionStorage.
+ *
+ * @example
+ * 	auth.signIn();
  */
 export function signIn(): void {
 	if (location.hash) sessionStorage.setItem(RETURN, location.hash);

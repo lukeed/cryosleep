@@ -7,7 +7,9 @@ const GROUPS = ["Start", "Packages"];
 
 /**
  * The docs pages for the sidebar, by group, then by each page's `order`.
- * @example $utils.nav($pages, $page.path)
+ *
+ * @example
+ * 	$utils.nav($pages, $page.path);
  */
 export function nav(pages: Template.PageInfo[], current: string): Group[] {
 	return GROUPS.map((title) => ({
@@ -25,7 +27,9 @@ export function nav(pages: Template.PageInfo[], current: string): Group[] {
 
 /**
  * The pages before and after the current one, in sidebar order.
- * @example $utils.pager($pages, $page.path).next
+ *
+ * @example
+ * 	$utils.pager($pages, $page.path).next;
  */
 export function pager(
 	pages: Template.PageInfo[],

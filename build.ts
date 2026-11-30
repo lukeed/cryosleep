@@ -9,7 +9,10 @@ const ROOT = import.meta.dir;
 const PACKAGES = join(ROOT, "packages");
 const require = createRequire(import.meta.url);
 
-/** Inlines unkernel's package.json (its version), which an external import would lose its JSON attribute for. */
+/**
+ * Inlines unkernel's package.json (its version), which an external import would
+ * lose its JSON attribute for.
+ */
 const inlineVersion: Bun.BunPlugin = {
 	name: "inline-unkernel-version",
 	setup(build) {

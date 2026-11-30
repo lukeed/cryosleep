@@ -103,7 +103,10 @@ export function NetStatus(props: {
 	);
 }
 
-/** Under the terminal: the network switch, what the machine tried to reach, and what runs in it. Its height never changes. */
+/**
+ * Under the terminal: the network switch, what the machine tried to reach, and
+ * what runs in it. Its height never changes.
+ */
 export function Drawer(props: {
 	activity: Activity | undefined;
 	vm: Exec;

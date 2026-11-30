@@ -18,8 +18,12 @@ export type Hosting = {
 };
 
 /**
- * Hosts `vm` in the room: claims the host role and shares its terminals with every peer, now and later. Pass the intercom host that already serves this tab, so everyone shares the same sessions.
- * @example let hosting = bridge.serve(room, vm, localHost);
+ * Hosts `vm` in the room: claims the host role and shares its terminals with
+ * every peer, now and later. Pass the intercom host that already serves this
+ * tab, so everyone shares the same sessions.
+ *
+ * @example
+ * 	let hosting = bridge.serve(room, vm, localHost);
  */
 export function serve(
 	room: Room,
@@ -49,7 +53,10 @@ export function serve(
 	};
 }
 
-/** How long a hand-off waits for the receiver to say it resumed the machine, once the pod is sent, in ms. */
+/**
+ * How long a hand-off waits for the receiver to say it resumed the machine,
+ * once the pod is sent, in ms.
+ */
 const RECEIPT_MS = 120_000;
 
 type Receipt = { ok: true } | { ok: false; why: string };
@@ -75,7 +82,11 @@ function receipt(bytes: Uint8Array): Receipt | undefined {
 	};
 }
 
-/** Listens for the receiver's word on a hand-off: `answer` resolves when it resumed the machine, and rejects when it failed, left, or stayed quiet past `deadline(ms)`. */
+/**
+ * Listens for the receiver's word on a hand-off: `answer` resolves when it
+ * resumed the machine, and rejects when it failed, left, or stayed quiet past
+ * `deadline(ms)`.
+ */
 async function listen(
 	room: Room,
 	to: string,
@@ -125,9 +136,17 @@ async function listen(
 }
 
 /**
- * Hands the machine to peer `to`, in two steps. The machine pauses at a snapshot while the pod travels, encrypted with the room secret, and the receiver resumes it. Once the receiver says it did, this machine stops and the host role passes. If it fails, leaves, or says nothing in time, this machine goes on from where it paused, still hosting, and `handoff` rejects. Returns the sealed pod it sent: `pod.open(data, room.secret)` resumes a copy of it.
- * A machine that booted from a distro needs its `distro` (a handed-over one already knows it).
- * @example let data = await bridge.handoff(room, hosting, nextPeer, { distro });
+ * Hands the machine to peer `to`, in two steps. The machine pauses at a
+ * snapshot while the pod travels, encrypted with the room secret, and the
+ * receiver resumes it. Once the receiver says it did, this machine stops and
+ * the host role passes. If it fails, leaves, or says nothing in time, this
+ * machine goes on from where it paused, still hosting, and `handoff` rejects.
+ * Returns the sealed pod it sent: `pod.open(data, room.secret)` resumes a copy
+ * of it. A machine that booted from a distro needs its `distro` (a handed-over
+ * one already knows it).
+ *
+ * @example
+ * 	let data = await bridge.handoff(room, hosting, nextPeer, { distro });
  */
 export async function handoff(
 	room: Room,
@@ -136,7 +155,10 @@ export async function handoff(
 	options: {
 		distro?: Manifest.Distro;
 		progress?: (sent: number, total: number) => void;
-		/** How long to wait for the receiver, once the pod is sent, in ms. @default 120000 */
+		/**
+		 * How long to wait for the receiver, once the pod is sent, in ms. @default
+		 * 120000
+		 */
 		patience?: number;
 	} = {},
 ): Promise<Blob> {
@@ -177,8 +199,12 @@ export async function handoff(
 }
 
 /**
- * Waits for the host to hand its machine over. When a pod arrives, resumes it with `resume`, adopts its terminals, hosts, and tells the sender. When it can't, it tells the sender, which keeps the machine, and calls `failed`.
- * @example bridge.follow(room, { resume: (p) => shuttle.resume(p, { kernel: "/unkernel.wasm" }), hosting: (h) => show(h) });
+ * Waits for the host to hand its machine over. When a pod arrives, resumes it
+ * with `resume`, adopts its terminals, hosts, and tells the sender. When it
+ * can't, it tells the sender, which keeps the machine, and calls `failed`.
+ *
+ * @example
+ * 	bridge.follow(room, { resume: (p) => shuttle.resume(p, { kernel: "/unkernel.wasm" }), hosting: (h) => show(h) });
  */
 export function follow(
 	room: Room,
@@ -224,7 +250,9 @@ export function follow(
 
 /**
  * Views the host's terminals, and moves to the new host after a hand-off.
- * @example bridge.view(room, { name: "bob", client: (c) => render(c) });
+ *
+ * @example
+ * 	bridge.view(room, { name: "bob", client: (c) => render(c) });
  */
 export function view(
 	room: Room,

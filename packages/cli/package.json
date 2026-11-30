@@ -1,26 +1,26 @@
 {
-  "name": "cryosleep",
-  "version": "0.0.0",
-  "type": "module",
-  "description": "Freeze a running Linux machine into a link, and thaw one in your terminal",
-  "license": "MIT",
-  "bin": {
-    "cryosleep": "dist/bin.js"
-  },
-  "files": [
-    "dist"
-  ],
-  "engines": {
-    "node": ">=24"
-  },
-  "dependencies": {
-    "unkernel": "0.2.0-261127-3b71fa5"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "devDependencies": {
-    "@cryosleep/blackbox": "workspace:*",
-    "@cryosleep/shuttle": "workspace:*"
-  }
+	"name": "cryosleep",
+	"version": "0.0.0",
+	"type": "module",
+	"description": "Freeze a running Linux machine into a link, and thaw one in your terminal",
+	"license": "MIT",
+	"bin": {
+		"cryosleep": "dist/bin.js"
+	},
+	"files": [
+		"dist"
+	],
+	"engines": {
+		"node": ">=24"
+	},
+	"dependencies": {
+		"unkernel": "0.2.0-261127-3b71fa5"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"devDependencies": {
+		"@cryosleep/blackbox": "workspace:*",
+		"@cryosleep/shuttle": "workspace:*"
+	}
 }

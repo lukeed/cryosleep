@@ -29,7 +29,9 @@ const decoder = new TextDecoder();
 
 /**
  * One message: a kind byte, a 16-bit stream number, then the payload.
- * @example frame.encode(Kind.Data, 1, bytes)
+ *
+ * @example
+ * 	frame.encode(Kind.Data, 1, bytes);
  */
 export function encode(
 	kind: Kind,
@@ -50,7 +52,9 @@ export function encode(
 
 /**
  * Reads one message, or `undefined` when it is too short or of an unknown kind.
- * @example let f = frame.decode(message);
+ *
+ * @example
+ * 	let f = frame.decode(message);
  */
 export function decode(message: Uint8Array): Frame | undefined {
 	let kind = message[0];
@@ -64,7 +68,9 @@ export function decode(message: Uint8Array): Frame | undefined {
 
 /**
  * The JSON payload of a control message, or `undefined` when it does not parse.
- * @example let body = frame.json(f.payload);
+ *
+ * @example
+ * 	let body = frame.json(f.payload);
  */
 export function json(payload: Uint8Array): unknown {
 	try {

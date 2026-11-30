@@ -43,7 +43,10 @@ const CARDS: Card[] = [
 
 const FONTS = "/node_modules/@fontsource";
 
-/** The square app icon: the pod mark on the hull, for GitHub and other directories. */
+/**
+ * The square app icon: the pod mark on the hull, for GitHub and other
+ * directories.
+ */
 const ICON = `<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{margin:0}
 body{width:512px;height:512px;display:grid;place-items:center;

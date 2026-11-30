@@ -45,10 +45,16 @@ export const LIMITS: Record<Plan, Limits> = {
 /** Every anonymous upload together, per day: a circuit breaker for abuse. */
 export const ANON_BUDGET = { count: 2000, bytes: 10 * GB };
 
-/** Every CI upload together, per day: anyone can make repositories, so a per-repository quota alone has no ceiling. */
+/**
+ * Every CI upload together, per day: anyone can make repositories, so a
+ * per-repository quota alone has no ceiling.
+ */
 export const CI_BUDGET = { count: 20_000, bytes: 500 * GB };
 
-/** Every machine's traffic through tcp.cryosleep.dev together, per day: a circuit breaker for abuse. */
+/**
+ * Every machine's traffic through tcp.cryosleep.dev together, per day: a
+ * circuit breaker for abuse.
+ */
 export const TCP_BUDGET = 200 * GB;
 
 /** All repositories of one GitHub owner, per day. */
@@ -62,7 +68,9 @@ export type Quota = {
 
 /**
  * The UTC day a quota counts in.
- * @example limits.today() // "2026-11-28"
+ *
+ * @example
+ * 	limits.today(); // "2026-11-28"
  */
 export function today(now = Date.now()): string {
 	return new Date(now).toISOString().slice(0, 10);
@@ -98,8 +106,11 @@ function refund(
 }
 
 /**
- * Counts one use of `bytes` against every quota, or none when any is full. Returns the key that was full. One round trip when none is.
- * @example let full = await limits.take(env.DB, [{ key: "ip:1.2.3.4", count: 5, bytes: 125e6 }], size);
+ * Counts one use of `bytes` against every quota, or none when any is full.
+ * Returns the key that was full. One round trip when none is.
+ *
+ * @example
+ * 	let full = await limits.take(env.DB, [{ key: "ip:1.2.3.4", count: 5, bytes: 125e6 }], size);
  */
 export async function take(
 	db: D1Database,

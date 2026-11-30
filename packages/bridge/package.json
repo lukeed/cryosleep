@@ -1,32 +1,32 @@
 {
-  "name": "@cryosleep/bridge",
-  "version": "0.0.0",
-  "type": "module",
-  "description": "One Linux machine, many people at the keyboard: shared terminals over WebRTC",
-  "license": "MIT",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
-    },
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist"
-  ],
-  "dependencies": {
-    "@cryosleep/intercom": "workspace:*",
-    "@cryosleep/pod": "workspace:*",
-    "@cryosleep/shuttle": "workspace:*"
-  },
-  "peerDependencies": {
-    "unkernel": "0.2.0-261127-3b71fa5"
-  },
-  "devDependencies": {
-    "playwright": "1.65.1",
-    "unkernel": "0.2.0-261127-3b71fa5"
-  },
-  "publishConfig": {
-    "access": "public"
-  }
+	"name": "@cryosleep/bridge",
+	"version": "0.0.0",
+	"type": "module",
+	"description": "One Linux machine, many people at the keyboard: shared terminals over WebRTC",
+	"license": "MIT",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"dist"
+	],
+	"dependencies": {
+		"@cryosleep/intercom": "workspace:*",
+		"@cryosleep/pod": "workspace:*",
+		"@cryosleep/shuttle": "workspace:*"
+	},
+	"peerDependencies": {
+		"unkernel": "0.2.0-261127-3b71fa5"
+	},
+	"devDependencies": {
+		"playwright": "1.65.1",
+		"unkernel": "0.2.0-261127-3b71fa5"
+	},
+	"publishConfig": {
+		"access": "public"
+	}
 }

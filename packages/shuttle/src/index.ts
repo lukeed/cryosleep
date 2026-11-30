@@ -17,7 +17,10 @@ const CHUNK = 64 * 1024;
 const META = 1;
 const DATA = 2;
 const END = 3;
-/** How long making the pod may take while a hold waits on it, in ms of awake time. */
+/**
+ * How long making the pod may take while a hold waits on it, in ms of awake
+ * time.
+ */
 const HOLD_COMMIT_MS = 60_000;
 
 /** What `suspend` needs: unkernel's KernelInstance or WorkerKernel. */
@@ -31,18 +34,28 @@ export type SuspendOptions = {
 	distro?: Manifest.Distro;
 	/** Keep the machine running after the snapshot. @default false */
 	keep?: boolean;
-	/** Decides, with the machine paused at the snapshot and the pod made, whether it stops there or goes on. Nothing runs in the guest until it settles, so a machine that goes on never ran past the pod. */
+	/**
+	 * Decides, with the machine paused at the snapshot and the pod made, whether
+	 * it stops there or goes on. Nothing runs in the guest until it settles, so a
+	 * machine that goes on never ran past the pod.
+	 */
 	hold?: (p: Pod) => Promise<"stop" | "continue">;
 };
 
 export type ResumeOptions = Omit<CreateKernelOptions, "restore" | "distro"> & {
-	/** Where to read the distro image here, when not at the URL the pod recorded (eg a cached file). */
+	/**
+	 * Where to read the distro image here, when not at the URL the pod recorded
+	 * (eg a cached file).
+	 */
 	distro?: string;
 };
 
 /**
- * Freezes a machine into a pod. A snapshot is retried while terminal data is still in flight.
- * @example let p = await shuttle.suspend(vm, { distro });
+ * Freezes a machine into a pod. A snapshot is retried while terminal data is
+ * still in flight.
+ *
+ * @example
+ * 	let p = await shuttle.suspend(vm, { distro });
  */
 export async function suspend(
 	vm: Machine,
@@ -71,7 +84,10 @@ export async function suspend(
 	}
 }
 
-/** A network that refuses everything: for restoring a machine that had a network card where there is none to give it. */
+/**
+ * A network that refuses everything: for restoring a machine that had a network
+ * card where there is none to give it.
+ */
 export const offline: NetBackend = {
 	connect(_, ev) {
 		setTimeout(
@@ -96,8 +112,14 @@ export const offline: NetBackend = {
 };
 
 /**
- * Starts a machine from a pod, where it left off. A pod frozen with a network card gets the `offline` network unless you pass one. Attach to `pod.manifest.sessions` (eg with an intercom host) to get the terminals back.
- * @example let vm = await shuttle.resume(p); await host.adopt(p.manifest.sessions);
+ * Starts a machine from a pod, where it left off. A pod frozen with a network
+ * card gets the `offline` network unless you pass one. Attach to
+ * `pod.manifest.sessions` (eg with an intercom host) to get the terminals
+ * back.
+ *
+ * @example
+ * 	let vm = await shuttle.resume(p);
+ * 	await host.adopt(p.manifest.sessions);
  */
 export async function resume(
 	p: Pod,
@@ -118,8 +140,11 @@ export async function resume(
 }
 
 /**
- * Freezes a machine and uploads it as a blackbox link. The sealed pod comes back too, so the machine can resume here as well.
- * @example let { url, data, key } = await shuttle.send(vm, { token });
+ * Freezes a machine and uploads it as a blackbox link. The sealed pod comes
+ * back too, so the machine can resume here as well.
+ *
+ * @example
+ * 	let { url, data, key } = await shuttle.send(vm, { token });
  */
 export async function send(
 	vm: Machine,
@@ -130,7 +155,9 @@ export async function send(
 
 /**
  * Opens a blackbox link and resumes the machine in it.
- * @example let { vm, pod } = await shuttle.receive(link);
+ *
+ * @example
+ * 	let { vm, pod } = await shuttle.receive(link);
  */
 export async function receive(
 	link: string,
@@ -168,14 +195,20 @@ function frame(kind: number, body: Uint8Array): Uint8Array {
 export type TransferOptions = {
 	/** The largest pod `accept` takes, in bytes. @default 1 GiB */
 	max?: number;
-	/** A pod key both sides know (eg the bridge room secret). Without it, a fresh key travels with the pod: only safe on a direct, encrypted channel. */
+	/**
+	 * A pod key both sides know (eg the bridge room secret). Without it, a fresh
+	 * key travels with the pod: only safe on a direct, encrypted channel.
+	 */
 	key?: string;
 	progress?: (bytes: number, total: number) => void;
 };
 
 /**
- * Sends a pod over a channel (eg a WebRTC data channel), in 64 KiB chunks, no faster than the channel drains. Returns the sealed pod it sent.
- * @example await shuttle.transmit(p, channel, { key: roomSecret });
+ * Sends a pod over a channel (eg a WebRTC data channel), in 64 KiB chunks, no
+ * faster than the channel drains. Returns the sealed pod it sent.
+ *
+ * @example
+ * 	await shuttle.transmit(p, channel, { key: roomSecret });
  */
 export async function transmit(
 	p: Pod,
@@ -219,8 +252,11 @@ function header(
 }
 
 /**
- * Receives one pod sent with `transmit`, using the shared key when given. It decrypts while the pod arrives.
- * @example let p = await shuttle.accept(channel, { key: roomSecret });
+ * Receives one pod sent with `transmit`, using the shared key when given. It
+ * decrypts while the pod arrives.
+ *
+ * @example
+ * 	let p = await shuttle.accept(channel, { key: roomSecret });
  */
 export function accept(
 	channel: Channel,

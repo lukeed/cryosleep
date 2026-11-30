@@ -11,8 +11,11 @@ export type Context = {
 };
 
 /**
- * The workflow's event: the repository, pull request number and action, from the runner's environment.
- * @example let ctx = await github.context(process.env);
+ * The workflow's event: the repository, pull request number and action, from
+ * the runner's environment.
+ *
+ * @example
+ * 	let ctx = await github.context(process.env);
  */
 export async function context(
 	env: Record<string, string | undefined>,
@@ -38,8 +41,11 @@ export async function context(
 }
 
 /**
- * A GitHub Actions OIDC token for `audience`. Needs `permissions: id-token: write`.
- * @example let jwt = await github.oidc(process.env, "https://api.cryosleep.dev");
+ * A GitHub Actions OIDC token for `audience`. Needs `permissions: id-token:
+ * write`.
+ *
+ * @example
+ * 	let jwt = await github.oidc(process.env, "https://api.cryosleep.dev");
  */
 export async function oidc(
 	env: Record<string, string | undefined>,
@@ -62,8 +68,11 @@ export async function oidc(
 }
 
 /**
- * Writes `body` as the pull request's preflight comment, editing the earlier one when there is one.
- * @example await github.comment(ctx, "Run this PR: https://...");
+ * Writes `body` as the pull request's preflight comment, editing the earlier
+ * one when there is one.
+ *
+ * @example
+ * 	await github.comment(ctx, "Run this PR: https://...");
  */
 export async function comment(ctx: Context, body: string): Promise<void> {
 	if (!ctx.pr || !ctx.token) return;

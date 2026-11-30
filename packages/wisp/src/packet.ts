@@ -101,8 +101,13 @@ function frame(
 }
 
 /**
- * The bytes of one packet: a type byte, a little-endian u32 stream id, then the payload.
- * @example ws.send(packet.encode({ kind: Kind.Close, stream: 7, reason: Reason.Voluntary }))
+ * The bytes of one packet: a type byte, a little-endian u32 stream id, then the
+ * payload.
+ *
+ * @example
+ * 	ws.send(
+ * 		packet.encode({ kind: Kind.Close, stream: 7, reason: Reason.Voluntary }),
+ * 	);
  */
 export function encode(p: Packet): Uint8Array<ArrayBuffer> {
 	switch (p.kind) {
@@ -148,8 +153,11 @@ export function encode(p: Packet): Uint8Array<ArrayBuffer> {
 }
 
 /**
- * Reads one packet, or `undefined` when the bytes are not a valid one. Payload views share `bytes`.
- * @example let p = packet.decode(new Uint8Array(event.data));
+ * Reads one packet, or `undefined` when the bytes are not a valid one. Payload
+ * views share `bytes`.
+ *
+ * @example
+ * 	let p = packet.decode(new Uint8Array(event.data));
  */
 export function decode(bytes: Uint8Array): Packet | undefined {
 	if (bytes.length < HEADER) return;

@@ -16,7 +16,10 @@ export type Options = {
 	/** @default "https://cryosleep.dev" */
 	web?: string;
 	name?: string;
-	/** Whether this peer can run a machine, so others may hand it one. @default true */
+	/**
+	 * Whether this peer can run a machine, so others may hand it one. @default
+	 * true
+	 */
 	runs?: boolean;
 	/** A user access token; rooms can also be opened anonymously with `turnstile`. */
 	token?: string;
@@ -55,7 +58,9 @@ async function hex(text: string): Promise<string> {
 
 /**
  * The secret in a room link, or `undefined` when it is not one.
- * @example bridge.parse("https://cryosleep.dev/r#AGE-SECRET-KEY-1...")
+ *
+ * @example
+ * 	bridge.parse("https://cryosleep.dev/r#AGE-SECRET-KEY-1...");
  */
 export function parse(link: string): string | undefined {
 	try {
@@ -69,7 +74,11 @@ export function parse(link: string): string | undefined {
 
 /**
  * Joins the room of `secret`.
- * @example let room = await bridge.join(bridge.parse(location.href)!, { name: "bob" });
+ *
+ * @example
+ * 	let room = await bridge.join(bridge.parse(location.href)!, {
+ * 		name: "bob",
+ * 	});
  */
 export async function join(
 	secret: string,
@@ -170,7 +179,9 @@ export async function join(
 
 /**
  * Opens a new room and joins it. Share `room.link` to invite others.
- * @example let room = await bridge.create({ token, name: "alice" });
+ *
+ * @example
+ * 	let room = await bridge.create({ token, name: "alice" });
  */
 export async function create(options: Options = {}): Promise<Room> {
 	let pod = await import("@cryosleep/pod");

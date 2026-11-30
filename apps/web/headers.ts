@@ -42,7 +42,10 @@ function rule(path: string, headers: Record<string, string>): string {
 	return [path, ...lines].join("\n");
 }
 
-/** Writes Cloudflare's `_headers` into the build, and serves the same headers from `vite preview`. */
+/**
+ * Writes Cloudflare's `_headers` into the build, and serves the same headers
+ * from `vite preview`.
+ */
 export function headers(to: Origins): Plugin {
 	let all = security(to);
 	return {

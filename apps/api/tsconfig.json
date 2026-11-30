@@ -1,14 +1,14 @@
 {
-  "compilerOptions": {
-    "strict": true,
-    "target": "es2023",
-    "module": "preserve",
-    "moduleResolution": "bundler",
-    "lib": ["es2023"],
-    "types": ["@cloudflare/workers-types", "bun"],
-    "verbatimModuleSyntax": true,
-    "skipLibCheck": true,
-    "noEmit": true
-  },
-  "include": ["src"]
+	"compilerOptions": {
+		"strict": true,
+		"target": "es2023",
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"lib": ["es2023"],
+		"types": ["@cloudflare/workers-types", "bun"],
+		"verbatimModuleSyntax": true,
+		"skipLibCheck": true,
+		"noEmit": true
+	},
+	"include": ["src"]
 }

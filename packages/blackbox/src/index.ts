@@ -11,7 +11,10 @@ export type Options = {
 	api?: string;
 	/** @default "https://cryosleep.dev" */
 	web?: string;
-	/** A bearer token (user access or GitHub OIDC), or a function that returns a fresh one. */
+	/**
+	 * A bearer token (user access or GitHub OIDC), or a function that returns a
+	 * fresh one.
+	 */
 	token?: string | (() => Promise<string>);
 	/** A Turnstile response, for anonymous uploads. */
 	turnstile?: string;
@@ -25,7 +28,10 @@ export type Options = {
 export type Shared = {
 	id: string;
 	key: string;
-	/** The link to open it: the key rides in the fragment, which never reaches a server. */
+	/**
+	 * The link to open it: the key rides in the fragment, which never reaches a
+	 * server.
+	 */
 	url: string;
 	expires: string;
 	size: number;
@@ -91,7 +97,11 @@ async function retry<T>(fn: () => Promise<T>): Promise<T> {
 
 /**
  * Uploads an already sealed pod and returns its link.
- * @example let link = await blackbox.upload(blob, sealed.key, sealed.public, { token });
+ *
+ * @example
+ * 	let link = await blackbox.upload(blob, sealed.key, sealed.public, {
+ * 		token,
+ * 	});
  */
 export async function upload(
 	data: Blob,
@@ -160,12 +170,17 @@ export async function upload(
 	};
 }
 
-/** A shared pod, with the sealed bytes that went up: `pod.open(data, key)` opens them again without a download. */
+/**
+ * A shared pod, with the sealed bytes that went up: `pod.open(data, key)` opens
+ * them again without a download.
+ */
 export type Kept = Shared & { data: Blob };
 
 /**
  * Seals and uploads a pod in one step.
- * @example let { url, data, key } = await blackbox.share(p, { token });
+ *
+ * @example
+ * 	let { url, data, key } = await blackbox.share(p, { token });
  */
 export async function share(p: Pod, options: Options = {}): Promise<Kept> {
 	let pod = await import("@cryosleep/pod");
@@ -176,7 +191,9 @@ export async function share(p: Pod, options: Options = {}): Promise<Kept> {
 
 /**
  * The id and key in a blackbox link, or `undefined` when it is not one.
- * @example blackbox.parse("https://cryosleep.dev/b/abc...#AGE-SECRET-KEY-1...")
+ *
+ * @example
+ * 	blackbox.parse("https://cryosleep.dev/b/abc...#AGE-SECRET-KEY-1...");
  */
 export function parse(link: string): { id: string; key: string } | undefined {
 	try {
@@ -192,7 +209,9 @@ export function parse(link: string): { id: string; key: string } | undefined {
 
 /**
  * What the server knows about a pod: size, dates, and its public description.
- * @example let info = await blackbox.info(id);
+ *
+ * @example
+ * 	let info = await blackbox.info(id);
  */
 export async function info(id: string, options: Options = {}): Promise<Info> {
 	let go = options.fetch ?? fetch;
@@ -259,8 +278,12 @@ async function download(
 }
 
 /**
- * Downloads and opens a pod from its link. A download that breaks off picks up where it stopped.
- * @example let p = await blackbox.open(location.href); let vm = await createKernel({ restore: p.snapshot });
+ * Downloads and opens a pod from its link. A download that breaks off picks up
+ * where it stopped.
+ *
+ * @example
+ * 	let p = await blackbox.open(location.href);
+ * 	let vm = await createKernel({ restore: p.snapshot });
  */
 export async function open(link: string, options: Options = {}): Promise<Pod> {
 	let parsed = parse(link);
@@ -273,8 +296,11 @@ export async function open(link: string, options: Options = {}): Promise<Pod> {
 }
 
 /**
- * Downloads a sealed pod from any URL and opens it with `key`. A download that breaks off picks up where it stopped.
- * @example let p = await blackbox.load("https://cryosleep.dev/demos/pod.pod", key);
+ * Downloads a sealed pod from any URL and opens it with `key`. A download that
+ * breaks off picks up where it stopped.
+ *
+ * @example
+ * 	let p = await blackbox.load("https://cryosleep.dev/demos/pod.pod", key);
  */
 export async function load(
 	url: string,
@@ -288,7 +314,9 @@ export async function load(
 
 /**
  * Deletes a pod you own.
- * @example await blackbox.remove(id, { token });
+ *
+ * @example
+ * 	await blackbox.remove(id, { token });
  */
 export async function remove(id: string, options: Options = {}): Promise<void> {
 	let go = options.fetch ?? fetch;

@@ -26,8 +26,11 @@ async function save(saved: Saved): Promise<void> {
 }
 
 /**
- * A fresh access token from the saved refresh token, or `undefined` when signed out. Rotates the saved token.
- * @example let t = await auth.token(api);
+ * A fresh access token from the saved refresh token, or `undefined` when signed
+ * out. Rotates the saved token.
+ *
+ * @example
+ * 	let t = await auth.token(api);
  */
 export async function token(api: string): Promise<string | undefined> {
 	let saved = await load();
@@ -44,8 +47,11 @@ export async function token(api: string): Promise<string | undefined> {
 }
 
 /**
- * Signs in with GitHub's device flow and keeps a refresh token in ~/.config/cryosleep.
- * @example await auth.login(api, console.log);
+ * Signs in with GitHub's device flow and keeps a refresh token in
+ * ~/.config/cryosleep.
+ *
+ * @example
+ * 	await auth.login(api, console.log);
  */
 export async function login(
 	api: string,

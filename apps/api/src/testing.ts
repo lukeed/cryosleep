@@ -45,8 +45,11 @@ function script(): Promise<string> {
 }
 
 /**
- * The API worker in Miniflare with fresh D1, R2 and Durable Objects. `outbound` answers the worker's own fetches.
- * @example let w = await worker((req) => Response.json({ success: true }));
+ * The API worker in Miniflare with fresh D1, R2 and Durable Objects. `outbound`
+ * answers the worker's own fetches.
+ *
+ * @example
+ * 	let w = await worker((req) => Response.json({ success: true }));
  */
 export async function worker(
 	outbound: Outbound = () => undefined,

@@ -7,7 +7,10 @@ import type { Dialer } from "./server";
 
 export type Options = server.Options<Request>;
 
-/** Workers connect over TCP with `cloudflare:sockets`. They cannot reach private networks, and they have no UDP. */
+/**
+ * Workers connect over TCP with `cloudflare:sockets`. They cannot reach private
+ * networks, and they have no UDP.
+ */
 const dialer: Dialer = {
 	async tcp(target, { signal }) {
 		let socket = connect({
@@ -34,8 +37,11 @@ const dialer: Dialer = {
 };
 
 /**
- * Answers a WebSocket upgrade with a Wisp session, in a Worker or a Durable Object. Other requests get 426.
- * @example export default { fetch: (req) => workers.handle(req, { motd: "hi" }) };
+ * Answers a WebSocket upgrade with a Wisp session, in a Worker or a Durable
+ * Object. Other requests get 426.
+ *
+ * @example
+ * 	export default { fetch: (req) => workers.handle(req, { motd: "hi" }) };
  */
 export function handle(request: Request, options: Options = {}): Response {
 	if (request.headers.get("upgrade")?.toLowerCase() !== "websocket")

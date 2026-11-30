@@ -22,7 +22,9 @@ export type Local = {
 
 /**
  * The distro this site boots, as a pod records it.
- * @example pod.create(snapshot, { distro: machine.distro() })
+ *
+ * @example
+ * 	pod.create(snapshot, { distro: machine.distro() });
  */
 export function distro(): Manifest.Distro {
 	return {
@@ -62,8 +64,13 @@ moved it first.
 export type Booted = { vm: KernelInstance; activity: Activity | undefined };
 
 /**
- * A network device whose traffic goes through the Wisp server, on or off as `allowed` says and switchable while the machine runs. Turning it off cuts open connections. 10.0.2.2 reaches the server's own loopback, which only a local development server allows.
- * @example let { device, activity } = machine.network(false);
+ * A network device whose traffic goes through the Wisp server, on or off as
+ * `allowed` says and switchable while the machine runs. Turning it off cuts
+ * open connections. 10.0.2.2 reaches the server's own loopback, which only a
+ * local development server allows.
+ *
+ * @example
+ * 	let { device, activity } = machine.network(false);
  */
 export function network(allowed: boolean): {
 	device: NetStack;
@@ -86,8 +93,11 @@ export function network(allowed: boolean): {
 }
 
 /**
- * Boots Alpine in this tab, with a network that is on when signed in. Signed out, it has none.
- * @example let { vm, activity } = await machine.boot(stage => setStatus(stage));
+ * Boots Alpine in this tab, with a network that is on when signed in. Signed
+ * out, it has none.
+ *
+ * @example
+ * 	let { vm, activity } = await machine.boot((stage) => setStatus(stage));
  */
 export async function boot(
 	stage: (name: string) => void = () => {},
@@ -106,8 +116,12 @@ export async function boot(
 }
 
 /**
- * Resumes a pod in this tab, reading its distro from this site: a pod never fetches the URL it recorded. Pass `kernel` to compile it while the pod downloads.
- * @example let vm = await machine.resume(p);
+ * Resumes a pod in this tab, reading its distro from this site: a pod never
+ * fetches the URL it recorded. Pass `kernel` to compile it while the pod
+ * downloads.
+ *
+ * @example
+ * 	let vm = await machine.resume(p);
  */
 export async function resume(
 	p: Pod,
@@ -125,8 +139,11 @@ export async function resume(
 }
 
 /**
- * Shares `vm`'s terminals with this tab itself, the same way remote viewers see them. Crew see this tab as `name`: the signed-in login, else "host".
- * @example let local = await machine.attach(vm);
+ * Shares `vm`'s terminals with this tab itself, the same way remote viewers see
+ * them. Crew see this tab as `name`: the signed-in login, else "host".
+ *
+ * @example
+ * 	let local = await machine.attach(vm);
  */
 export async function attach(
 	vm: Hosted,

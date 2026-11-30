@@ -5,12 +5,15 @@
 		<summary>Pages</summary>
 		<nav aria-label="Docs">
 			{{#each groups as group}}
-			<div class="group">
-				<span class="label">{{ group.title }}</span>
-				{{#each group.pages as link}}
-				<a href="{{ link.path }}"{{#if link.current}} aria-current="page"{{/if}}>{{ link.title }}</a>
-				{{/each}}
-			</div>
+				<div class="group">
+					<span class="label">{{ group.title }}</span>
+					{{#each group.pages as link}}
+						<a
+							href="{{ link.path }}"
+							{{#if link.current}} aria-current="page"{{/if}}
+						>{{ link.title }}</a>
+					{{/each}}
+				</div>
 			{{/each}}
 		</nav>
 	</details>
@@ -18,11 +21,16 @@
 		<h1>{{ $page.title }}</h1>
 		<p class="lead">{{ $page.summary }}</p>
 		<article class="prose">
-{{{ $page.content }}}
+			{{{ $page.content }}}
 		</article>
 		<nav class="pager" aria-label="More pages">
-			{{#if near.prev}}<a href="{{ near.prev.path }}" rel="prev"><small>Previous</small>{{ near.prev.title }}</a>{{/if}}
-			{{#if near.next}}<a class="next" href="{{ near.next.path }}" rel="next"><small>Next</small>{{ near.next.title }}</a>{{/if}}
+			{{#if near.prev}}<a href="{{ near.prev.path }}" rel="prev"><small
+					>Previous</small>{{ near.prev.title }}</a>{{/if}}
+			{{#if near.next}}<a
+					class="next"
+					href="{{ near.next.path }}"
+					rel="next"
+				><small>Next</small>{{ near.next.title }}</a>{{/if}}
 		</nav>
 	</main>
 </div>

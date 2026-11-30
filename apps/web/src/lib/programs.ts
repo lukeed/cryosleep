@@ -1,4 +1,7 @@
-/** A program running in the guest: its command line, how many run, and the TCP ports they listen on. */
+/**
+ * A program running in the guest: its command line, how many run, and the TCP
+ * ports they listen on.
+ */
 export type Program = { command: string; count: number; ports: number[] };
 
 /** What `list` needs from a machine: unkernel's KernelInstance fits. */
@@ -15,8 +18,12 @@ const SCRIPT = "ps -o pid,args; echo ---; netstat -tlnp 2>/dev/null";
 const SHELL = /^-?(ash|sh|bash|zsh)$/;
 
 /**
- * The programs in `ps` output, without kernel threads, init, login shells, unkernel's own helpers and the listing itself, with the ports `netstat -tlnp` says they listen on. Identical command lines count together.
- * @example programs.parse(ps, netstat)
+ * The programs in `ps` output, without kernel threads, init, login shells,
+ * unkernel's own helpers and the listing itself, with the ports `netstat -tlnp`
+ * says they listen on. Identical command lines count together.
+ *
+ * @example
+ * 	programs.parse(ps, netstat);
  */
 export function parse(ps: string, netstat: string): Program[] {
 	let ports = new Map<number, number[]>();
@@ -55,8 +62,11 @@ export function parse(ps: string, netstat: string): Program[] {
 }
 
 /**
- * The programs running in `vm` now, read as root so `netstat` can name each listener.
- * @example let running = await programs.list(vm);
+ * The programs running in `vm` now, read as root so `netstat` can name each
+ * listener.
+ *
+ * @example
+ * 	let running = await programs.list(vm);
  */
 export async function list(vm: Exec): Promise<Program[]> {
 	let r = await vm.exec("sh", ["-c", SCRIPT], { user: "root" });

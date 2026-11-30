@@ -3,8 +3,11 @@ import * as filter from "./filter";
 import type { Pty } from "unkernel";
 
 /**
- * Connects the current terminal to `pty` until the program in it ends. Ctrl-] detaches.
- * @example let end = await term.attach(pty);
+ * Connects the current terminal to `pty` until the program in it ends. Ctrl-]
+ * detaches.
+ *
+ * @example
+ * 	let end = await term.attach(pty);
  */
 export async function attach(pty: Pty): Promise<"ended" | "detached"> {
 	let stdin = process.stdin;

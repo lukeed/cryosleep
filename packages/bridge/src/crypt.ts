@@ -6,8 +6,11 @@ export type Keys = {
 };
 
 /**
- * Keys only peers can know: derived from the room secret, which the server never sees (it only sees a hash of it).
- * @example let keys = await crypt.derive(secret);
+ * Keys only peers can know: derived from the room secret, which the server
+ * never sees (it only sees a hash of it).
+ *
+ * @example
+ * 	let keys = await crypt.derive(secret);
  */
 export async function derive(secret: string): Promise<Keys> {
 	let base = await crypto.subtle.importKey(
@@ -47,7 +50,9 @@ function aad(from: string, to: string, lane: number): Uint8Array<ArrayBuffer> {
 
 /**
  * Encrypts one relayed frame, bound to its sender, recipient and lane.
- * @example let wire = await crypt.seal(keys, me, peer, 0, bytes);
+ *
+ * @example
+ * 	let wire = await crypt.seal(keys, me, peer, 0, bytes);
  */
 export async function seal(
 	keys: Keys,
@@ -71,8 +76,11 @@ export async function seal(
 }
 
 /**
- * Decrypts a relayed frame, or `undefined` when it was forged, altered or meant for another pair.
- * @example let bytes = await crypt.open(keys, peer, me, 0, wire);
+ * Decrypts a relayed frame, or `undefined` when it was forged, altered or meant
+ * for another pair.
+ *
+ * @example
+ * 	let bytes = await crypt.open(keys, peer, me, 0, wire);
  */
 export async function open(
 	keys: Keys,
@@ -107,8 +115,11 @@ function signed(
 }
 
 /**
- * A MAC over one signaling message (SDP or ICE), bound to its sender and recipient.
- * @example let mac = await crypt.sign(keys, me, peer, { description });
+ * A MAC over one signaling message (SDP or ICE), bound to its sender and
+ * recipient.
+ *
+ * @example
+ * 	let mac = await crypt.sign(keys, me, peer, { description });
  */
 export async function sign(
 	keys: Keys,
@@ -124,7 +135,10 @@ export async function sign(
 
 /**
  * Whether `mac` proves a peer sent `payload` from `from` to `to`.
- * @example if (await crypt.check(keys, sender, me, data.payload, data.mac)) peer.signal(data.payload);
+ *
+ * @example
+ * 	if (await crypt.check(keys, sender, me, data.payload, data.mac))
+ * 		peer.signal(data.payload);
  */
 export async function check(
 	keys: Keys,
@@ -148,8 +162,12 @@ export async function check(
 }
 
 /**
- * Runs async work strictly in order, per key: frames must not overtake each other while they are encrypted or decrypted.
- * @example let order = crypt.queue(); order("peer:0", () => send(frame));
+ * Runs async work strictly in order, per key: frames must not overtake each
+ * other while they are encrypted or decrypted.
+ *
+ * @example
+ * 	let order = crypt.queue();
+ * 	order("peer:0", () => send(frame));
  */
 export function queue(): (
 	key: string,

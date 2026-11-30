@@ -1,6 +1,9 @@
 import { crowne } from "crowne/browser";
 
-/** What people do, as crowne custom events. Props never carry a pod's id, link or key. */
+/**
+ * What people do, as crowne custom events. Props never carry a pod's id, link
+ * or key.
+ */
 export type Event =
 	| "thaw"
 	| "share"
@@ -23,7 +26,9 @@ let client =
 
 /**
  * Counts one event, when analytics is on for this build (`VITE_ANALYTICS=1`).
- * @example analytics.track("thaw", { from: "link", distro: "alpine" });
+ *
+ * @example
+ * 	analytics.track("thaw", { from: "link", distro: "alpine" });
  */
 export function track(name: Event, props?: Props): void {
 	client?.track(name, props);

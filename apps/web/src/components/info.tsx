@@ -5,7 +5,10 @@ import {
 	PopoverTrigger,
 } from "@ui-sdk/solid/popover";
 
-/** An info button that explains `term`; it opens on click or tap, so it works on touch screens too. */
+/**
+ * An info button that explains `term`; it opens on click or tap, so it works on
+ * touch screens too.
+ */
 export function Info(props: { term: string; text: string }) {
 	return (
 		<Popover>

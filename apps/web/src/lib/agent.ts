@@ -4,10 +4,16 @@ import { createSignal } from "solid-js";
 
 let [asking, setAsking] = createSignal(false);
 
-/** True while a person is asked to allow an assistant's step; popovers stay open so the step can still press inside them. */
+/**
+ * True while a person is asked to allow an assistant's step; popovers stay open
+ * so the step can still press inside them.
+ */
 export { asking };
 
-/** The bridge an assistant uses to read and operate this page: through WebMCP in the browser, or `agent` in tests. */
+/**
+ * The bridge an assistant uses to read and operate this page: through WebMCP in
+ * the browser, or `agent` in tests.
+ */
 export const agent = createAgent({
 	async allow(step) {
 		if (!step.confirm) return true;

@@ -7,10 +7,15 @@ type State =
 	"text" | "escape" | "csi" | "osc" | "osc-escape" | "string" | "string-escape";
 
 /**
- * A streaming filter for guest output on its way to the person's terminal. It keeps text, colors and cursor control, and
- * drops what a hostile machine could abuse: OSC other than titles and links (OSC 52 writes the clipboard), DCS, APC, PM
- * and SOS strings, and CSI `t` window reports that some terminals answer with typed-in text.
- * @example let clean = filter.create(); process.stdout.write(clean(chunk));
+ * A streaming filter for guest output on its way to the person's terminal. It
+ * keeps text, colors and cursor control, and drops what a hostile machine could
+ * abuse: OSC other than titles and links (OSC 52 writes the clipboard), DCS,
+ * APC, PM and SOS strings, and CSI `t` window reports that some terminals
+ * answer with typed-in text.
+ *
+ * @example
+ * 	let clean = filter.create();
+ * 	process.stdout.write(clean(chunk));
  */
 export function create(): (chunk: Uint8Array) => Uint8Array {
 	let state: State = "text";

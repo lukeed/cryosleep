@@ -112,7 +112,10 @@ const LINK: Source = {
 	load: (progress) => blackbox.open(location.href, { api: API, progress }),
 };
 
-/** /b/<id>#key, a frozen machine someone shared, or /d/<name>, a demo. Shows what it is, then thaws it. */
+/**
+ * /b/<id>#key, a frozen machine someone shared, or /d/<name>, a demo. Shows
+ * what it is, then thaws it.
+ */
 export function Open() {
 	let found = demos.find(location.pathname);
 	let source = found ? demo(found, location.pathname.slice(3)) : LINK;

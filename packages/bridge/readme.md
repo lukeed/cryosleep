@@ -31,8 +31,8 @@ console.log(room.link);
 let crew = await bridge.join(bridge.parse(link), { name: "dallas" });
 bridge.view(crew, { name: "dallas", client: (c) => show(c) });
 bridge.follow(crew, {
-  resume: (p) => shuttle.resume(p),
-  hosting: (h) => showYourOwn(h),
+	resume: (p) => shuttle.resume(p),
+	hosting: (h) => showYourOwn(h),
 });
 
 // later, pass it on

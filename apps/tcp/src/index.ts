@@ -6,9 +6,15 @@ import * as limits from "../../api/src/limits";
 
 import type { Env } from "./env";
 
-/** SSH (git), HTTP and HTTPS: enough for package managers and git, little use to a spammer. */
+/**
+ * SSH (git), HTTP and HTTPS: enough for package managers and git, little use to
+ * a spammer.
+ */
 const PORTS = new Set([22, 80, 443]);
-/** How often a session saves what it counted, in bytes. Sessions can overshoot a quota by about this much each. */
+/**
+ * How often a session saves what it counted, in bytes. Sessions can overshoot a
+ * quota by about this much each.
+ */
 const FLUSH = 4 * 1024 * 1024;
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/;
 
@@ -27,7 +33,9 @@ function add(
 }
 
 /**
- * TCP over Wisp for machines in the browser: signed-in users only (Wisp v2 password: any user name, the access token as the password), to public hosts on ports 22, 80 and 443, within a daily byte quota.
+ * TCP over Wisp for machines in the browser: signed-in users only (Wisp v2
+ * password: any user name, the access token as the password), to public hosts
+ * on ports 22, 80 and 443, within a daily byte quota.
  */
 export default {
 	fetch(request, env, ctx): Response {

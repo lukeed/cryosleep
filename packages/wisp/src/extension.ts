@@ -72,7 +72,10 @@ export function readCredentials(data: Uint8Array): Credentials | undefined {
 	return { user, password: pass };
 }
 
-/** The server's key entry: whether a key is required, the algorithms it takes, and the challenge to sign. */
+/**
+ * The server's key entry: whether a key is required, the algorithms it takes,
+ * and the challenge to sign.
+ */
 export function challenge(c: Challenge): Packet.Extension {
 	let data = new Uint8Array(2 + c.challenge.length);
 	data[0] = c.required ? 1 : 0;
@@ -124,7 +127,10 @@ export function readMotd(data: Uint8Array): string | undefined {
 	return text(data);
 }
 
-/** An entry with no metadata: UDP, stream confirmation, or the client's MOTD acknowledgement. */
+/**
+ * An entry with no metadata: UDP, stream confirmation, or the client's MOTD
+ * acknowledgement.
+ */
 export function flag(id: number): Packet.Extension {
 	return { id, data: new Uint8Array(0) };
 }

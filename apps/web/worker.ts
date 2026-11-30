@@ -3,9 +3,9 @@ import { crowne } from "crowne/server";
 type Env = {
 	ASSETS: Fetcher;
 	DISTROS: R2Bucket;
-	/** crowne site id; analytics events are dropped without it. */
+	/** Crowne site id; analytics events are dropped without it. */
 	CROWNE_SITE?: string;
-	/** crowne key with the events:write scope. */
+	/** Crowne key with the events:write scope. */
 	CROWNE_KEY?: string;
 };
 
@@ -13,7 +13,10 @@ type Env = {
 const EVENTS = "/e";
 const MAX_EVENTS_BODY = 64 * 1024;
 
-/** A URL without its fragment (a pod's key lives there) and with pod ids hidden, so analytics never sees either. */
+/**
+ * A URL without its fragment (a pod's key lives there) and with pod ids hidden,
+ * so analytics never sees either.
+ */
 function scrub(value: unknown): unknown {
 	if (typeof value !== "string") return value;
 	try {
@@ -26,7 +29,10 @@ function scrub(value: unknown): unknown {
 	return url.href;
 }
 
-/** The events request with every page and referrer URL scrubbed, or undefined when it is not a list of events. */
+/**
+ * The events request with every page and referrer URL scrubbed, or undefined
+ * when it is not a list of events.
+ */
 async function scrubbed(request: Request): Promise<Request | undefined> {
 	let text = await request.text();
 	if (text.length > MAX_EVENTS_BODY) return;
@@ -57,7 +63,10 @@ const FOREVER = "public, max-age=31536000, immutable";
 
 type Card = { title: string; description: string; image: string };
 
-/** The link preview for pages people share. A pod link says nothing about the pod: its key never reaches the server. */
+/**
+ * The link preview for pages people share. A pod link says nothing about the
+ * pod: its key never reaches the server.
+ */
 const CARDS: { pattern: RegExp; card: Card }[] = [
 	{
 		pattern: /^\/b\/[\w-]+$/,
@@ -126,7 +135,10 @@ async function preview(
 		.transform(page);
 }
 
-/** `key` from R2, in the range the request asks for, or undefined when it is not there. */
+/**
+ * `key` from R2, in the range the request asks for, or undefined when it is not
+ * there.
+ */
 async function stored(
 	request: Request,
 	env: Env,

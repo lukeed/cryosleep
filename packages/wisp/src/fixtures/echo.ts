@@ -13,7 +13,10 @@ export async function tcp(): Promise<Echo> {
 	return { port: at.port, close: () => void server.close() };
 }
 
-/** A UDP socket on 127.0.0.1 that answers each datagram with "echo:" and the datagram. */
+/**
+ * A UDP socket on 127.0.0.1 that answers each datagram with "echo:" and the
+ * datagram.
+ */
 export async function udp(): Promise<Echo> {
 	let socket = dgram.createSocket("udp4");
 	socket.on("message", (msg, from) =>

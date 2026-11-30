@@ -32,7 +32,10 @@ const Drawer = lazy(() => import("../components/activity"), {
 
 import type { Booted, Local } from "../lib/machine";
 
-/** A package of the ecosystem: what it does, how to get it, and its demo, when it has one. */
+/**
+ * A package of the ecosystem: what it does, how to get it, and its demo, when
+ * it has one.
+ */
 type Package = {
 	name: string;
 	install: string;
@@ -117,7 +120,10 @@ function hash(n: number): number {
 	return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
 }
 
-/** Points of frost that glint in three stepped frames, never together. Still under reduced motion, paused off screen. */
+/**
+ * Points of frost that glint in three stepped frames, never together. Still
+ * under reduced motion, paused off screen.
+ */
 function Glints() {
 	let box!: HTMLDivElement;
 	onSettled(() => {
@@ -165,7 +171,10 @@ function Glints() {
 	);
 }
 
-/** The front page: what cryosleep is, and a capsule that thaws into a real machine. */
+/**
+ * The front page: what cryosleep is, and a capsule that thaws into a real
+ * machine.
+ */
 export function Landing() {
 	let [state, setState] = createSignal<
 		"frozen" | "thawing" | "running" | "moved" | "error"

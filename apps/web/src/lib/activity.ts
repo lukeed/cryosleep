@@ -1,6 +1,9 @@
 import type { Event, State } from "./net";
 
-/** One row of what a machine tried to reach: a host and port it connected to, or a name it only looked up. */
+/**
+ * One row of what a machine tried to reach: a host and port it connected to, or
+ * a name it only looked up.
+ */
 export type Entry = {
 	key: string;
 	kind: "lookup" | "connect";
@@ -11,12 +14,18 @@ export type Entry = {
 	at: number;
 };
 
-/** What a machine's network may do, and what it tried. Turning it off cuts open connections through `onOff`. */
+/**
+ * What a machine's network may do, and what it tried. Turning it off cuts open
+ * connections through `onOff`.
+ */
 export type Activity = {
 	allowed(): boolean;
 	setAllowed(on: boolean): void;
 	record(event: Event): void;
-	/** Newest first, as copies. A name that was looked up and connected to shows once, as its connection. */
+	/**
+	 * Newest first, as copies. A name that was looked up and connected to shows
+	 * once, as its connection.
+	 */
 	entries(): Entry[];
 	/** Calls `listener` after every change; returns a function that stops it. */
 	watch(listener: () => void): () => void;
@@ -24,7 +33,10 @@ export type Activity = {
 
 /**
  * An activity log for one machine, with network `allowed` at first.
- * @example let a = activity.create(false); a.record({ type: "lookup", name: "example.com", state: "blocked" });
+ *
+ * @example
+ * 	let a = activity.create(false);
+ * 	a.record({ type: "lookup", name: "example.com", state: "blocked" });
  */
 export function create(
 	allowed: boolean,

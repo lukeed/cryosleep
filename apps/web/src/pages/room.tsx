@@ -44,7 +44,10 @@ function secretOf(): string | undefined {
 	return location.pathname === "/r" && isKey(hash) ? hash : undefined;
 }
 
-/** /r#secret: join a crew. View the host's terminals, and take over the machine when it is handed to you. */
+/**
+ * /r#secret: join a crew. View the host's terminals, and take over the machine
+ * when it is handed to you.
+ */
 export function Room() {
 	let secret = secretOf();
 	let [name, setName] = createSignal(

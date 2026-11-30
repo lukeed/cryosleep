@@ -35,7 +35,10 @@ function message(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
-/** One person at the machine: what they see, their way into the room, and the machine while they host it. */
+/**
+ * One person at the machine: what they see, their way into the room, and the
+ * machine while they host it.
+ */
 function seat(name: string) {
 	let [client, setClient] = createSignal<Client | undefined>();
 	let [hosting, setHosting] = createSignal<Hosting | undefined>();
@@ -56,7 +59,10 @@ function seat(name: string) {
 		setStatus,
 		show,
 		setHosting,
-		/** Follows `r`: views whoever hosts, and takes the machine when it is handed over. */
+		/**
+		 * Follows `r`: views whoever hosts, and takes the machine when it is handed
+		 * over.
+		 */
 		board(r: Room) {
 			setRoom(r);
 			bridge.view(r, {
@@ -91,7 +97,10 @@ const STEPS = [
 	"Type in either seat and watch the other. Then hand the machine over: it moves, mid-command.",
 ];
 
-/** /d/crew: two seats at one machine, in one tab, joined through a real crew room. */
+/**
+ * /d/crew: two seats at one machine, in one tab, joined through a real crew
+ * room.
+ */
 export function Crew() {
 	let one = seat("seat 1");
 	let two = seat("seat 2");

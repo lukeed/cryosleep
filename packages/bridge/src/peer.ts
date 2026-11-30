@@ -1,10 +1,16 @@
 import type { Channel } from "@cryosleep/intercom";
-/** How a peer reaches the other: signals and relayed frames, which the room signs and encrypts. */
+/**
+ * How a peer reaches the other: signals and relayed frames, which the room
+ * signs and encrypts.
+ */
 export type Wire = {
 	you: string;
 	signal(to: string, data: unknown): void;
 	relay(to: string, lane: number, data: Uint8Array): void;
-	/** Resolves once the relayed frames sent so far to `to` on `lane` have mostly left. */
+	/**
+	 * Resolves once the relayed frames sent so far to `to` on `lane` have mostly
+	 * left.
+	 */
 	drain(to: string, lane: number): Promise<void>;
 };
 
@@ -35,8 +41,11 @@ function inbox(): Inbox {
 }
 
 /**
- * A Channel over an RTCDataChannel, with flow control so large sends never overflow the browser's buffer.
- * @example let ch = peer.wrap(dc);
+ * A Channel over an RTCDataChannel, with flow control so large sends never
+ * overflow the browser's buffer.
+ *
+ * @example
+ * 	let ch = peer.wrap(dc);
  */
 export function wrap(dc: RTCDataChannel): Channel {
 	dc.binaryType = "arraybuffer";
@@ -82,16 +91,26 @@ export function wrap(dc: RTCDataChannel): Channel {
 
 export type Options = {
 	ice: RTCIceServer[];
-	/** "always" skips WebRTC; "never" waits for a direct connection and never relays. @default "auto" */
+	/**
+	 * "always" skips WebRTC; "never" waits for a direct connection and never
+	 * relays. @default "auto"
+	 */
 	relay?: "auto" | "always" | "never";
-	/** How long `channel()` waits for a direct connection before it settles for the relay, in ms. @default 8000 */
+	/**
+	 * How long `channel()` waits for a direct connection before it settles for
+	 * the relay, in ms. @default 8000
+	 */
 	patience?: number;
 	RTCPeerConnection?: typeof RTCPeerConnection;
 };
 
 export type Peer = {
 	id: string;
-	/** The lane's channel. It receives from both the direct connection and the relay, and sends directly once it can. It lives as long as the peer, so its close() does nothing. */
+	/**
+	 * The lane's channel. It receives from both the direct connection and the
+	 * relay, and sends directly once it can. It lives as long as the peer, so its
+	 * close() does nothing.
+	 */
 	channel(lane: Lane): Promise<Channel>;
 	signal(data: unknown): Promise<void>;
 	/** Delivers bytes that arrived through the room relay. */
@@ -106,8 +125,11 @@ type Merged = {
 };
 
 /**
- * A connection to one other peer: WebRTC with perfect negotiation, and the room relay alongside.
- * @example let p = peer.connect(wire, "abc12345", { ice });
+ * A connection to one other peer: WebRTC with perfect negotiation, and the room
+ * relay alongside.
+ *
+ * @example
+ * 	let p = peer.connect(wire, "abc12345", { ice });
  */
 export function connect(wire: Wire, id: string, options: Options): Peer {
 	let { relay = "auto", patience = 8000 } = options;

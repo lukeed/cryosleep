@@ -7,7 +7,10 @@ import { Reason } from "./packet";
 
 import type { Conn, Datagrams, Dialer, Target } from "./server";
 
-/** The first address of `host` that may be reached: public ones only, unless `local`. */
+/**
+ * The first address of `host` that may be reached: public ones only, unless
+ * `local`.
+ */
 async function resolve(
 	host: string,
 	local: boolean,
@@ -31,8 +34,13 @@ function aborted(): Error {
 }
 
 /**
- * Opens TCP and UDP sockets with `node:net` and `node:dgram`, in Node and Bun. Names resolve first, and the dialer refuses loopback, private and link-local results unless `local` is set, so DNS cannot point a client at the server's own network.
- * @example let server = wisp.create(dial.dialer, options);
+ * Opens TCP and UDP sockets with `node:net` and `node:dgram`, in Node and Bun.
+ * Names resolve first, and the dialer refuses loopback, private and link-local
+ * results unless `local` is set, so DNS cannot point a client at the server's
+ * own network.
+ *
+ * @example
+ * 	let server = wisp.create(dial.dialer, options);
  */
 export const dialer: Dialer = {
 	async tcp(target: Target, { local, signal }): Promise<Conn> {
