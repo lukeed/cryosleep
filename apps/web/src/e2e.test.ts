@@ -567,6 +567,7 @@ describe("web", () => {
 		});
 		let watcher = await noJspi.newPage();
 		await watcher.goto(link);
+		await watcher.getByLabel("Your name").fill("lambert");
 		await watcher.getByRole("button", { name: "Join" }).click();
 		await screen(watcher, /mine-16/);
 		await host.getByRole("button", { name: "Transfer" }).click();
@@ -582,7 +583,7 @@ describe("web", () => {
 		await taker.getByRole("button", { name: "Join" }).click();
 		await screen(taker, /mine-16/);
 		await host.getByRole("button", { name: "Transfer" }).click();
-		await host.getByRole("menuitem", { name: "kane" }).click();
+		await host.getByRole("menuitem", { name: "kane", exact: true }).click();
 		await taker.getByRole("button", { name: "Transfer" }).waitFor({
 			timeout: 60_000,
 		});
