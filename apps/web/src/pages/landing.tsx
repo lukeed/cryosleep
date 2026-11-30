@@ -30,43 +30,63 @@ const Drawer = lazy(() => import("../components/activity"), {
 
 import type { Booted, Local } from "../lib/machine";
 
-/** The packages behind the site. Each card opens a working demo of its package. */
-const CREW = [
+/** A package of the ecosystem: what it does, how to get it, and its demo, when it has one. */
+type Package = {
+	name: string;
+	install: string;
+	text: string;
+	demo?: { href: string; label: string };
+};
+
+const PACKAGES: Package[] = [
 	{
 		name: "pod",
-		text: "A running machine as one encrypted file: memory, processes and terminals, sealed in your browser.",
-		href: "/d/pod",
-		try: "Thaw a machine frozen mid-command",
+		install: "npm i @cryosleep/pod",
+		text: "A running machine as one encrypted file: memory, processes and terminals.",
+		demo: { href: "/d/pod", label: "Thaw a machine frozen mid-command" },
 	},
 	{
 		name: "blackbox",
+		install: "npm i @cryosleep/blackbox",
 		text: "Send a bug as a link, not as steps. Whoever opens it gets the machine exactly as you left it.",
-		href: "/d/blackbox",
-		try: "Open a bug someone sent",
+		demo: { href: "/d/blackbox", label: "Open a bug someone sent" },
 	},
 	{
 		name: "shuttle",
+		install: "npm i @cryosleep/shuttle",
 		text: "Start on your laptop, continue on your phone. The machine moves, mid-command.",
-		href: "/?try=move",
-		try: "Move a machine to your phone",
+		demo: { href: "/d/shuttle", label: "Move a running machine to your phone" },
 	},
 	{
 		name: "bridge",
+		install: "npm i @cryosleep/bridge",
 		text: "One machine, many people at the keyboard. Peer to peer, with the host role passed hand to hand.",
-		href: "/crew",
-		try: "Hand a machine to a second seat",
+		demo: { href: "/d/crew", label: "Hand a machine to a second seat" },
 	},
 	{
 		name: "intercom",
-		text: "Every terminal shared live: late joiners see the scrollback, and the size fits the smallest screen.",
-		href: "/crew",
-		try: "Share terminals between two seats",
+		install: "npm i @cryosleep/intercom",
+		text: "Terminals shared live: who is on which one, who is typing, and scrollback for late joiners.",
+		demo: { href: "/d/crew", label: "Type in one seat, watch the other" },
 	},
 	{
 		name: "preflight",
+		install: "npm i @cryosleep/preflight",
 		text: "Every pull request gets a machine with the branch already built. Reviewers run it instead of reading it.",
-		href: "/d/preflight",
-		try: "Open the machine a pull request got",
+		demo: {
+			href: "/d/preflight",
+			label: "Open the machine a pull request got",
+		},
+	},
+	{
+		name: "wisp",
+		install: "npm i @cryosleep/wisp",
+		text: "TCP and UDP for machines in a browser, over one WebSocket. A client and a server for Workers, Node and Bun.",
+	},
+	{
+		name: "cli",
+		install: "npx cryosleep run",
+		text: "Boot a machine in your own terminal, freeze it into a link, or thaw one someone sent.",
 	},
 ];
 
@@ -157,19 +177,13 @@ export function Landing() {
 	let capsule!: HTMLDivElement;
 	let [moved, setMoved] = createSignal<string | undefined>();
 	let [error, setError] = createSignal("");
-	let moving = new URLSearchParams(location.search).get("try") === "move";
-
-	onSettled(() => {
-		if (moving) void thaw();
-	});
-
 	let thaw = async () => {
 		setState("thawing");
 		try {
 			let machine = await import("../lib/machine");
 			let booted = await machine.boot((s) => setStage(s));
 			analytics.track("thaw", {
-				from: moving ? "demo:shuttle" : "landing",
+				from: "landing",
 				network: !!booted.activity,
 			});
 			setStage("crew awake");
@@ -250,7 +264,6 @@ export function Landing() {
 									actions={
 										<Actions
 											local={l().local}
-											move={moving}
 											onMoved={(link) => {
 												release();
 												setMoved(link);
@@ -311,26 +324,34 @@ export function Landing() {
 					</div>
 				</div>
 			</section>
-			<div class="section-head" id="crew">
-				<h2>Crew manifest</h2>
-				<span class="label">6 aboard</span>
+			<div class="section-head" id="ecosystem">
+				<h2>Ecosystem</h2>
+				<span class="label">{PACKAGES.length} packages</span>
 			</div>
 			<p class="section-lead">
-				This site runs on six packages, each with one job. Open a card to try
-				one.
+				cryosleep is a set of packages you can build with, in the browser, in
+				Node or Bun, and in CI. This site is made from them. Each card says what
+				one does and how to install it, and opens a demo of it.
 			</p>
-			<section class="manifest">
-				<For each={CREW}>
-					{(c) => (
-						<a class="crew-card" href={c.href}>
-							<span class="label">@cryosleep/{c.name}</span>
-							<h3>{c.name}</h3>
-							<p>{c.text}</p>
-							<span class="try">
-								{c.try}
-								<span aria-hidden="true"> →</span>
-							</span>
-						</a>
+			<section class="ecosystem">
+				<For each={PACKAGES}>
+					{(p) => (
+						<article class="package">
+							<code class="install">{p.install}</code>
+							<h3>{p.name}</h3>
+							<p>{p.text}</p>
+							<Show when={p.demo}>
+								{(d) => (
+									<a class="demo-link" href={d().href}>
+										<span class="badge">demo</span>
+										<span>
+											{d().label}
+											<span aria-hidden="true">{"\u00a0→"}</span>
+										</span>
+									</a>
+								)}
+							</Show>
+						</article>
 					)}
 				</For>
 			</section>

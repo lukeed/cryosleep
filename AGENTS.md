@@ -31,7 +31,7 @@ A pod also restores only where its distro image comes from the same kind of sour
 
 ## Demos
 
-Each crew manifest card on the front page opens a demo: `/d/pod`, `/d/blackbox` and `/d/preflight` thaw a demo pod, `/?try=move` boots a machine with Move asked, and `/crew` seats two people at one machine. `bun run --cwd apps/web demos` freezes the demo pods (preflight's from `apps/web/demos/starboard`) into `apps/web/.demos/` and writes `apps/web/src/demos.json`, which ships each pod's file name and key: demos are public. Commit `demos.json`, then upload each pod with the commands it prints (`bunx wrangler r2 object put cryosleep-distros/demos/<file> …`) before the deploy. The web worker serves `/demos/*` from R2; `vite` serves them from `.demos/`, but a pod frozen against cryosleep.dev thaws only there.
+The front page's Ecosystem section lists every package with its install command, and a DEMO link where it has one: `/d/pod`, `/d/blackbox`, `/d/shuttle` and `/d/preflight` thaw a demo pod, and `/d/crew` seats two people at one machine. Each demo page shows what to try above the running machine (`PAGES` in `apps/web/src/lib/demos.ts`). `bun run --cwd apps/web demos` freezes the demo pods (preflight's from `apps/web/demos/starboard`) into `apps/web/.demos/` and writes `apps/web/src/demos.json`, which ships each pod's file name and key: demos are public. Commit `demos.json`, then upload each pod with the commands it prints (`bunx wrangler r2 object put cryosleep-distros/demos/<file> …`) before the deploy. The web worker serves `/demos/*` from R2; `vite` serves them from `.demos/`, but a pod frozen against cryosleep.dev thaws only there.
 
 ## Solid 2
 

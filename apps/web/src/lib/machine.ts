@@ -125,14 +125,16 @@ export async function resume(
 }
 
 /**
- * Shares `vm`'s terminals with this tab itself, the same way remote viewers see them.
+ * Shares `vm`'s terminals with this tab itself, the same way remote viewers see them. Crew see this tab as `name`: the signed-in login, else "host".
  * @example let local = await machine.attach(vm);
  */
 export async function attach(
 	vm: Hosted,
-	host = intercom.host(vm),
+	options: { host?: Host; name?: string } = {},
 ): Promise<Local> {
+	let { host = intercom.host(vm), name = auth.user()?.login ?? "host" } =
+		options;
 	let [a, b] = intercom.pair();
 	host.join(a);
-	return { vm, host, client: await intercom.client(b, { name: "you" }) };
+	return { vm, host, client: await intercom.client(b, { name }) };
 }

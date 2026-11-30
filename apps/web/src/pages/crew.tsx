@@ -1,6 +1,8 @@
 import * as bridge from "@cryosleep/bridge";
 import { Portal } from "@solidjs/web";
 import { Button } from "@ui-sdk/solid/button";
+import { Input } from "@ui-sdk/solid/input";
+import { toast } from "@ui-sdk/solid/toast";
 import {
 	createSignal,
 	flush,
@@ -11,6 +13,8 @@ import {
 	Switch,
 } from "solid-js";
 
+import { DemoHead } from "../components/demo-head";
+import { Qr } from "../components/qr";
 import * as analytics from "../lib/analytics";
 import { API } from "../lib/config";
 import { credentials } from "../lib/credentials";
@@ -68,7 +72,7 @@ function seat(name: string) {
 					),
 				async hosting(h) {
 					setHosting(h);
-					show((await machine.attach(h.vm, h.host)).client);
+					show((await machine.attach(h.vm, { host: h.host, name })).client);
 					setStatus("host");
 				},
 			});
@@ -78,13 +82,20 @@ function seat(name: string) {
 
 type Seat = ReturnType<typeof seat>;
 
-/** /crew: two seats at one machine, in one tab, joined through a real crew room. */
+const STEPS = [
+	"Start the machine in seat 1, and type something in it.",
+	"Bring seat 2 aboard, or copy its link and open it in another tab or on your phone.",
+	"Type in either seat and watch the other. Then hand the machine over: it moves, mid-command.",
+];
+
+/** /d/crew: two seats at one machine, in one tab, joined through a real crew room. */
 export function Crew() {
 	let one = seat("seat 1");
 	let two = seat("seat 2");
 	let [stage, setStage] = createSignal("");
 	let [error, setError] = createSignal("");
 	let [ready, setReady] = createSignal(false);
+	let [room, setRoom] = createSignal<Room | undefined>();
 	let check!: HTMLDivElement;
 	let vm: machine.Booted["vm"] | undefined;
 	let local: machine.Local | undefined;
@@ -94,7 +105,7 @@ export function Crew() {
 		try {
 			setStage("warming the kernel");
 			({ vm } = await machine.boot(setStage));
-			local = await machine.attach(vm);
+			local = await machine.attach(vm, { name: one.name });
 			leave.hold();
 			one.show(local.client);
 			one.setStatus("host");
@@ -105,33 +116,57 @@ export function Crew() {
 		}
 	};
 
+	/** The crew room seat 1 hosts, opened on first use. */
+	let opened = async (): Promise<Room> => {
+		let r = room();
+		if (r) return r;
+		if (!vm || !local) throw new Error("Start the machine first.");
+		two.setStatus("checking");
+		let creds = await credentials(check);
+		two.setStatus("opening a crew room");
+		r = await bridge.create({
+			api: API,
+			web: location.origin,
+			name: one.name,
+			...creds,
+		});
+		one.setHosting({
+			...bridge.serve(r, vm, local.host),
+			distro: machine.distro(),
+		});
+		one.board(r);
+		setRoom(r);
+		analytics.track("invite", { from: "crew" });
+		return r;
+	};
+
 	let aboard = async () => {
-		if (!vm || !local) return;
 		setError("");
 		try {
-			two.setStatus("checking");
-			let creds = await credentials(check);
-			two.setStatus("opening a crew room");
-			let room = await bridge.create({
-				api: API,
-				web: location.origin,
-				name: one.name,
-				...creds,
-			});
-			one.setHosting({
-				...bridge.serve(room, vm, local.host),
-				distro: machine.distro(),
-			});
-			one.board(room);
+			let r = await opened();
 			two.setStatus("boarding");
 			two.board(
-				await bridge.join(room.secret, {
+				await bridge.join(r.secret, {
 					api: API,
 					web: location.origin,
 					name: two.name,
 				}),
 			);
-			analytics.track("invite", { from: "crew" });
+		} catch (err) {
+			two.setStatus("");
+			setError(message(err));
+		}
+	};
+
+	let invite = async () => {
+		setError("");
+		try {
+			let r = await opened();
+			two.setStatus("");
+			await navigator.clipboard.writeText(r.link);
+			toast("Link copied", {
+				description: "Open it in another tab: it joins as crew.",
+			});
 		} catch (err) {
 			two.setStatus("");
 			setError(message(err));
@@ -200,26 +235,18 @@ export function Crew() {
 
 	return (
 		<main class="shell crew-page">
-			<header class="crew-head">
-				<span class="label">bridge · intercom · demo</span>
-				<h2>Two seats, one machine</h2>
-				<p>
-					Both seats are in this tab, but they meet the way two people do:
-					through a crew room, peer to peer. Type in one and watch the other;
-					the terminal fits the smaller seat. Hand the machine over, and it
-					moves mid-command.
-				</p>
-			</header>
+			<DemoHead
+				label="bridge · intercom · demo"
+				heading="Two seats, one machine"
+				steps={STEPS}
+			/>
 			<div class="seats">
 				<section class="seat panel" aria-label="Seat 1">
 					{screen(
 						one,
 						<>
 							<span class="label">seat 1</span>
-							<p>
-								Start a machine here, and type something in it. The second seat
-								catches up on what it missed.
-							</p>
+							<p>The host: the machine runs here.</p>
 							<Show
 								when={one.status() || stage()}
 								fallback={
@@ -241,26 +268,47 @@ export function Crew() {
 						two,
 						<>
 							<span class="label">seat 2</span>
-							<p>
-								Then bring this seat aboard. It joins through a crew room, as
-								anyone with an invite link would.
-							</p>
+							<p>Crew: joins through a room, as anyone with the link would.</p>
 							<Show
 								when={two.status()}
 								fallback={
-									<Button
-										class="button primary"
-										disabled={!ready()}
-										onClick={aboard}
-									>
-										Bring seat 2 aboard
-									</Button>
+									<div class="row start">
+										<Button
+											class="button primary"
+											disabled={!ready()}
+											onClick={aboard}
+										>
+											Bring seat 2 aboard
+										</Button>
+										<Button
+											class="button ghost"
+											disabled={!ready()}
+											onClick={invite}
+										>
+											Copy its link
+										</Button>
+									</div>
 								}
 							>
 								<p class="status">
 									<span class="led" data-state="thawing" />
 									<strong>{two.status()}</strong>
 								</p>
+							</Show>
+							<Show when={room()}>
+								{(r) => (
+									<>
+										<Qr text={r().link} label="Code to scan with a phone" />
+										<Input
+											class="input"
+											readonly
+											aria-label="Crew link"
+											value={r().link}
+											data-agent-secret
+											onFocus={(e) => e.currentTarget.select()}
+										/>
+									</>
+								)}
 							</Show>
 						</>,
 					)}

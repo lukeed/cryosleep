@@ -8,6 +8,7 @@ import {
 } from "@ui-sdk/solid/progress";
 import {
 	createSignal,
+	For,
 	lazy,
 	Loading,
 	Match,
@@ -16,13 +17,16 @@ import {
 	Switch,
 } from "solid-js";
 
+import { DemoHead } from "../components/demo-head";
+import { Info } from "../components/info";
+import { Moved } from "../components/moved";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as demos from "../lib/demos";
 import * as leave from "../lib/leave";
 import { API, KERNEL } from "../lib/config";
 
-import type { Info, Options } from "@cryosleep/blackbox";
+import type { Info as Details, Options } from "@cryosleep/blackbox";
 import type { Pod } from "@cryosleep/pod";
 import type { Booted, Local } from "../lib/machine";
 
@@ -38,6 +42,37 @@ const NetStatus = lazy(() => import("../components/activity"), {
 const Drawer = lazy(() => import("../components/activity"), {
 	export: "Drawer",
 });
+
+/** What each row of a pod's details means, for its info button. */
+const HELP = {
+	distro:
+		"The Linux it runs. Its files come from this site; the pod holds only what changed.",
+	memory:
+		"The machine's RAM. This tab sets that much aside while the machine runs, and frees it when you close the tab.",
+	size: "What you download to thaw it: memory and changed files, compressed and encrypted.",
+	frozen: "When its owner froze it.",
+	melts: "When the link stops working and the pod is deleted for good.",
+};
+
+type Fact = { term: string; value: string; help: string };
+
+function Facts(props: { rows: Fact[] }) {
+	return (
+		<dl>
+			<For each={props.rows}>
+				{(r) => (
+					<>
+						<dt>
+							{r.term}
+							<Info term={r.term} text={r.help} />
+						</dt>
+						<dd>{r.value}</dd>
+					</>
+				)}
+			</For>
+		</dl>
+	);
+}
 
 function size(bytes: number): string {
 	return bytes > 1048576
@@ -79,7 +114,7 @@ const LINK: Source = {
 export function Open() {
 	let found = demos.find(location.pathname);
 	let source = found ? demo(found, location.pathname.slice(3)) : LINK;
-	let [info, setInfo] = createSignal<Info | undefined>();
+	let [info, setInfo] = createSignal<Details | undefined>();
 	let [error, setError] = createSignal("");
 	let [progress, setProgress] = createSignal<number | null | undefined>();
 	let [live, setLive] = createSignal<
@@ -143,45 +178,55 @@ export function Open() {
 			<Match when={live()}>
 				{(l) => (
 					<main class="shell machine-page">
-						<div class="panel">
-							<Loading>
-								<Console
-									client={l().local.client}
-									status={
-										<NetStatus
-											activity={l().booted.activity}
-											open={drawer()}
-											onToggle={() => setDrawer(!drawer())}
-										/>
-									}
-									below={
-										<Show when={drawer()}>
-											<Drawer
-												activity={l().booted.activity}
-												vm={l().booted.vm}
-												signedIn={!!auth.user()}
-												origin="link"
-												onClose={() => setDrawer(false)}
-											/>
-										</Show>
-									}
-									actions={
-										<Actions
-											local={l().local}
-											onMoved={(link) => {
-												release();
-												setMoved(link);
-											}}
-										/>
-									}
+						<Show when={found}>
+							{(d) => (
+								<DemoHead
+									label={d().label}
+									heading={d().heading}
+									steps={d().steps}
 								/>
-							</Loading>
-						</div>
-						<Show when={moved()}>
-							<p class="status" style={{ "margin-top": "10px" }}>
-								<span class="led" data-state="frozen" /> Moved.{" "}
-								<a href={moved()}>Open it where it landed</a>
-							</p>
+							)}
+						</Show>
+						<Show
+							when={moved()}
+							fallback={
+								<div class="panel">
+									<Loading>
+										<Console
+											client={l().local.client}
+											status={
+												<NetStatus
+													activity={l().booted.activity}
+													open={drawer()}
+													onToggle={() => setDrawer(!drawer())}
+												/>
+											}
+											below={
+												<Show when={drawer()}>
+													<Drawer
+														activity={l().booted.activity}
+														vm={l().booted.vm}
+														signedIn={!!auth.user()}
+														origin="link"
+														onClose={() => setDrawer(false)}
+													/>
+												</Show>
+											}
+											actions={
+												<Actions
+													local={l().local}
+													onMoved={(link) => {
+														release();
+														setMoved(link);
+													}}
+												/>
+											}
+										/>
+									</Loading>
+								</div>
+							}
+						>
+							{(link) => <Moved link={link()} />}
 						</Show>
 					</main>
 				)}
@@ -194,30 +239,54 @@ export function Open() {
 						<p>{source.body}</p>
 						<Show when={found}>
 							{(d) => (
-								<dl>
-									<dt>distro</dt>
-									<dd>{d().distro}</dd>
-									<dt>memory</dt>
-									<dd>{d().memory} MiB</dd>
-									<dt>pod size</dt>
-									<dd>{size(d().size)}</dd>
-								</dl>
+								<Facts
+									rows={[
+										{ term: "distro", value: d().distro, help: HELP.distro },
+										{
+											term: "memory",
+											value: `${d().memory} MiB`,
+											help: HELP.memory,
+										},
+										{
+											term: "pod size",
+											value: size(d().size),
+											help: HELP.size,
+										},
+									]}
+								/>
 							)}
 						</Show>
 						<Show when={info()}>
 							{(i) => (
-								<dl>
-									<dt>distro</dt>
-									<dd>{i().public.distro ?? "base shell"}</dd>
-									<dt>memory</dt>
-									<dd>{i().public.memory} MiB</dd>
-									<dt>pod size</dt>
-									<dd>{size(i().size)}</dd>
-									<dt>frozen</dt>
-									<dd>{new Date(i().created).toLocaleString()}</dd>
-									<dt>melts</dt>
-									<dd>{new Date(i().expires).toLocaleString()}</dd>
-								</dl>
+								<Facts
+									rows={[
+										{
+											term: "distro",
+											value: i().public.distro ?? "base shell",
+											help: HELP.distro,
+										},
+										{
+											term: "memory",
+											value: `${i().public.memory} MiB`,
+											help: HELP.memory,
+										},
+										{
+											term: "pod size",
+											value: size(i().size),
+											help: HELP.size,
+										},
+										{
+											term: "frozen",
+											value: new Date(i().created).toLocaleString(),
+											help: HELP.frozen,
+										},
+										{
+											term: "melts",
+											value: new Date(i().expires).toLocaleString(),
+											help: HELP.melts,
+										},
+									]}
+								/>
 							)}
 						</Show>
 						<p class="consequence">

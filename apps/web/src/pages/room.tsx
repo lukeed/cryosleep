@@ -90,7 +90,9 @@ export function Room() {
 					release = leave.hold();
 					setHosting(h);
 					setStatus("you are the host");
-					setClient((await machine.attach(h.vm, h.host)).client);
+					setClient(
+						(await machine.attach(h.vm, { host: h.host, name: name() })).client,
+					);
 				},
 			});
 			bridge.view(r, {

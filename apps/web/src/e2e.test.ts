@@ -403,21 +403,22 @@ describe("web", () => {
 		}
 	});
 
-	test("each crew card opens a demo, and a demo link thaws its machine", async () => {
+	test("the ecosystem lists every package, and a demo link thaws its machine with what to try", async () => {
 		let bytes = await demo("blackbox", "demo-$((40+2))");
 		let page = await open(`${origin}/`);
-		let cards = page.locator(".crew-card");
-		expect(await cards.count()).toBe(6);
+		expect(await page.locator(".package").count()).toBe(8);
+		let demos = page.locator(".demo-link");
 		expect(
-			await cards.evaluateAll((els) => els.map((e) => e.getAttribute("href"))),
+			await demos.evaluateAll((els) => els.map((e) => e.getAttribute("href"))),
 		).toEqual([
 			"/d/pod",
 			"/d/blackbox",
-			"/?try=move",
-			"/crew",
-			"/crew",
+			"/d/shuttle",
+			"/d/crew",
+			"/d/crew",
 			"/d/preflight",
 		]);
+		expect(await demos.first().innerText()).toMatch(/^DEMO/);
 
 		await page.route(`**/demos/${DEMOS.blackbox!.file}`, (route) =>
 			route.fulfill({ body: Buffer.from(bytes) }),
@@ -426,8 +427,12 @@ describe("web", () => {
 		await page
 			.getByRole("heading", { name: "A bug, sent as a link" })
 			.waitFor();
+		await page.getByRole("button", { name: "What memory means" }).click();
+		await page.getByText("This tab sets that much aside").waitFor();
+		await page.keyboard.press("Escape");
 		await page.getByRole("button", { name: "Thaw", exact: true }).click();
 		await screen(page, /demo-42/);
+		await page.getByText("Read BUG.md, then open total.sh in vi.").waitFor();
 		await ready(page);
 
 		await page.goto(`${origin}/d/nope`);
@@ -435,8 +440,11 @@ describe("web", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("two seats share one machine through a crew room, and hand it over", async () => {
-		let page = await signedIn(`${origin}/crew`);
+	test("two seats share one machine through a crew room, see who types, and hand it over", async () => {
+		let page = await signedIn(`${origin}/d/crew`);
+		await page
+			.context()
+			.grantPermissions(["clipboard-read", "clipboard-write"]);
 		let one = page.getByRole("region", { name: "Seat 1" });
 		let two = page.getByRole("region", { name: "Seat 2" });
 		await one.getByRole("button", { name: "Start the machine" }).click();
@@ -444,10 +452,20 @@ describe("web", () => {
 		await typeIn(one, "echo before-$((2*2))\n");
 		await seen(one, /before-4/);
 
+		await two.getByRole("button", { name: "Copy its link" }).click();
+		let link = await two.getByLabel("Crew link").inputValue();
+		expect(link).toMatch(new RegExp(`^${origin}/r#AGE-SECRET-KEY-1`));
+		let other = await open(link);
+		await other.getByRole("button", { name: "Board" }).click();
+		await screen(other, /before-4/);
+
 		await two.getByRole("button", { name: "Bring seat 2 aboard" }).click();
 		await seen(two, /before-4/);
-		await typeIn(two, "echo from-seat-$((1+1))\n");
+		await typeIn(two, "echo from-seat-$((1+1))");
+		await one.getByText("seat 2 is typing").waitFor();
+		await page.keyboard.press("Enter");
 		await seen(one, /from-seat-2/);
+		await screen(other, /from-seat-2/);
 
 		await one.getByRole("button", { name: "Hand over" }).click();
 		await two
@@ -459,11 +477,17 @@ describe("web", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("the shuttle card boots a machine, asks to move it, and shows the link as a QR code", async () => {
-		let page = await signedIn(`${origin}/?try=move`);
-		await page
-			.getByRole("alertdialog", { name: "Move this machine?" })
-			.waitFor({ timeout: 60_000 });
+	test("the shuttle demo moves a running machine, and shows its link as a QR code", async () => {
+		let bytes = await demo("shuttle", "moving-$((5*5))");
+		let page = await signedIn(`${origin}/`);
+		await page.route(`**/demos/${DEMOS.shuttle!.file}`, (route) =>
+			route.fulfill({ body: Buffer.from(bytes) }),
+		);
+		await page.goto(`${origin}/d/shuttle`);
+		await page.getByRole("button", { name: "Thaw", exact: true }).click();
+		await screen(page, /moving-25/);
+		await page.getByText("Press Move, then Stop and move.").waitFor();
+		await page.getByRole("button", { name: "Move" }).click();
 		await page.getByRole("button", { name: "Stop and move" }).click();
 		let qr = page.getByRole("img", { name: "The moved machine's link" });
 		await qr.waitFor({ timeout: 120_000 });
@@ -474,6 +498,10 @@ describe("web", () => {
 		expect(link).toMatch(
 			new RegExp(`^${origin}/b/[\\w-]{22}#AGE-SECRET-KEY-1`),
 		);
+
+		let b = await open(link!);
+		await b.getByRole("button", { name: "Thaw", exact: true }).click();
+		await screen(b, /moving-25/);
 		expect(errors).toEqual([]);
 	});
 

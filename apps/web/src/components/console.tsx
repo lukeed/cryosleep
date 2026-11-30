@@ -32,6 +32,11 @@ export function Console(props: {
 		},
 	);
 	let [error, setError] = createSignal<string | undefined>();
+	/** Someone else typing into the terminal on screen. */
+	let typist = () => {
+		let who = sessions().find((s) => s.id === active())?.typing;
+		return who && who !== props.client.name ? who : undefined;
+	};
 
 	let view = async (session?: string) => {
 		let existing = terms().find((t) => t.id === session);
@@ -66,10 +71,22 @@ export function Console(props: {
 					<For each={sessions()}>
 						{(s) => (
 							<TabsTab class="tab" value={s.id}>
-								<span class="led" data-state="running" />
+								<span
+									class="led"
+									data-state={
+										s.typing && s.typing !== props.client.name
+											? "typing"
+											: "running"
+									}
+								/>
 								{s.title}
 								<Show when={s.viewers > 1}>
-									<span class="viewers">×{s.viewers}</span>
+									<span
+										class="viewers"
+										title={`On this terminal: ${s.crew.join(", ")}`}
+									>
+										×{s.viewers}
+									</span>
 								</Show>
 							</TabsTab>
 						)}
@@ -94,6 +111,9 @@ export function Console(props: {
 						</TabsPanel>
 					)}
 				</For>
+				<p class="typing" aria-live="polite">
+					<Show when={typist()}>{(who) => `${who()} is typing`}</Show>
+				</p>
 				<Show when={error()}>
 					<p class="error" style={{ padding: "12px" }}>
 						{error()}

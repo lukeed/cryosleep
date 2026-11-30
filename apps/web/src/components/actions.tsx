@@ -30,6 +30,7 @@ import { toast } from "@ui-sdk/solid/toast";
 import { Toolbar, ToolbarButton } from "@ui-sdk/solid/toolbar";
 import { createSignal, Match, Show, Switch } from "solid-js";
 
+import { Qr } from "./qr";
 import { asking } from "../lib/agent";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
@@ -98,19 +99,22 @@ function Slot(props: {
 				</Match>
 				<Match when={props.flow.stage === "done" && props.flow}>
 					{(f) => (
-						<div class="link-field">
-							<Input
-								class="input"
-								readonly
-								aria-label={props.name}
-								value={f().link}
-								data-agent-secret
-								onFocus={(e) => e.currentTarget.select()}
-							/>
-							<Button class="button primary" onClick={() => copy(f().link)}>
-								Copy
-							</Button>
-						</div>
+						<>
+							<Qr text={f().link} label="Code to scan with a phone" />
+							<div class="link-field">
+								<Input
+									class="input"
+									readonly
+									aria-label={props.name}
+									value={f().link}
+									data-agent-secret
+									onFocus={(e) => e.currentTarget.select()}
+								/>
+								<Button class="button primary" onClick={() => copy(f().link)}>
+									Copy
+								</Button>
+							</div>
+						</>
 					)}
 				</Match>
 				<Match when={true}>
@@ -133,8 +137,6 @@ function Slot(props: {
 /** Share, invite and move for a machine running in this tab. */
 export function Actions(props: {
 	local: Local;
-	/** Opens with the Move question already asked. */
-	move?: boolean;
 	onMoved: (link: string) => void;
 	onRoom?: (room: bridge.Room, hosting: bridge.Hosting) => void;
 }) {
@@ -292,7 +294,6 @@ export function Actions(props: {
 					</PopoverContent>
 				</Popover>
 				<AlertDialog
-					defaultOpen={props.move}
 					onOpenChange={(open, details) =>
 						!open && details.returnValue === "confirm" && void move()
 					}

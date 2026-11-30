@@ -86,11 +86,7 @@ async function shell(vm: KernelInstance): Promise<Session> {
 	return s;
 }
 
-/** Frozen mid-command: a counter that keeps counting after it thaws. */
-async function counter(distro: Manifest.Distro): Promise<Pod> {
-	let vm = await boot(distro);
-	await write(vm, {
-		"/home/user/README": `This machine was frozen mid-command.
+const FROZEN = `This machine was frozen mid-command.
 
 The counter below was running when it froze. It thawed
 in your browser and carries on from the same number:
@@ -98,15 +94,31 @@ memory, processes and terminal, all in one file.
 
 Ctrl-C stops it. Then it is your machine: try ls, vi,
 or uname -a.
-`,
-	});
+`;
+
+const MOVING = `This machine is counting. Move it, mid-count.
+
+Press Move: it stops in this tab and travels as a link.
+Scan the code with your phone, or open the link on
+another computer. The counter carries on there, from
+the number it stopped at.
+`;
+
+/** Frozen mid-command: a counter that keeps counting after it thaws, with `readme` above it. */
+async function counter(
+	distro: Manifest.Distro,
+	readme: string,
+	title: string,
+): Promise<Pod> {
+	let vm = await boot(distro);
+	await write(vm, { "/home/user/README": readme });
 	let s = await shell(vm);
 	await s.run("clear; cat README");
 	await s.run(
 		`n=0; while :; do n=$((n+1)); printf '\\r  counting: %d ' "$n"; sleep 1; done`,
 		/counting: 6 /,
 	);
-	return shuttle.suspend(vm, { title: "frozen mid-command", distro });
+	return shuttle.suspend(vm, { title, distro });
 }
 
 /** A bug as a link: the failing test and the steps that led to it. */
@@ -170,7 +182,11 @@ let distro: Manifest.Distro = {
 };
 
 let demos: Record<string, Demo> = {
-	pod: await sealed("pod", await counter(distro)),
+	pod: await sealed("pod", await counter(distro, FROZEN, "frozen mid-command")),
+	shuttle: await sealed(
+		"shuttle",
+		await counter(distro, MOVING, "a machine to move"),
+	),
 	blackbox: await sealed("blackbox", await bug(distro)),
 	preflight: await sealed(
 		"preflight",
