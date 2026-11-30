@@ -14,10 +14,12 @@ import {
 } from "solid-js";
 
 import { DemoHead } from "../components/demo-head";
+import { StageBar } from "../components/stage";
 import { Qr } from "../components/qr";
 import { Unsupported } from "../components/unsupported";
 import * as support from "../lib/support";
 import * as analytics from "../lib/analytics";
+import * as auth from "../lib/auth";
 import { API } from "../lib/config";
 import { credentials } from "../lib/credentials";
 import * as leave from "../lib/leave";
@@ -25,6 +27,7 @@ import * as machine from "../lib/machine";
 
 import type { Hosting, Room } from "@cryosleep/bridge";
 import type { Client } from "@cryosleep/intercom";
+import type { Stage } from "../components/stage";
 import type { JSX } from "@solidjs/web";
 
 const Console = lazy(() => import("../components/console"), {
@@ -44,6 +47,8 @@ function seat(name: string) {
 	let [hosting, setHosting] = createSignal<Hosting | undefined>();
 	let [room, setRoom] = createSignal<Room | undefined>();
 	let [status, setStatus] = createSignal("");
+	/** What the seat waits on while it joins, or while a machine comes to it. */
+	let [stage, setStage] = createSignal<Stage | undefined>();
 	/** Shows `c` in place of whatever the seat showed. */
 	let show = (c: Client | undefined) => {
 		setClient(undefined);
@@ -57,6 +62,8 @@ function seat(name: string) {
 		room,
 		status,
 		setStatus,
+		stage,
+		setStage,
 		show,
 		setHosting,
 		/**
@@ -68,22 +75,31 @@ function seat(name: string) {
 			bridge.view(r, {
 				name,
 				client(c) {
+					setStage(undefined);
 					show(c);
 					setStatus("crew");
 				},
 			});
 			bridge.follow(r, {
-				resume: (p) => machine.resume(p),
+				resume(p) {
+					setStage({ label: "Restoring", progress: null });
+					return machine.resume(p);
+				},
 				progress: (got, total) =>
-					setStatus(
-						`receiving ${total ? Math.round((got / total) * 100) : 0}%`,
-					),
+					setStage({
+						label: "Downloading",
+						progress: total ? Math.round((got / total) * 100) : null,
+					}),
 				async hosting(h) {
 					setHosting(h);
 					show((await machine.attach(h.vm, { host: h.host, name })).client);
+					setStage(undefined);
 					setStatus("host");
 				},
-				failed: () => setStatus("crew"),
+				failed() {
+					setStage(undefined);
+					setStatus("crew");
+				},
 			});
 		},
 	};
@@ -134,9 +150,10 @@ export function Crew() {
 		let r = room();
 		if (r) return r;
 		if (!vm || !local) throw new Error("Start the machine first.");
-		two.setStatus("checking");
+		if (!auth.user())
+			two.setStage({ label: "Waiting for the human check", progress: null });
 		let creds = await credentials(check);
-		two.setStatus("opening a crew room");
+		two.setStage({ label: "Opening a room", progress: null });
 		r = await bridge.create({
 			api: API,
 			web: location.origin,
@@ -158,7 +175,7 @@ export function Crew() {
 		setError("");
 		try {
 			let r = await opened();
-			two.setStatus("boarding");
+			two.setStage({ label: "Connecting", progress: null });
 			two.board(
 				await bridge.join(r.secret, {
 					api: API,
@@ -168,7 +185,7 @@ export function Crew() {
 				}),
 			);
 		} catch (err) {
-			two.setStatus("");
+			two.setStage(undefined);
 			setError(message(err));
 		}
 	};
@@ -177,13 +194,13 @@ export function Crew() {
 		setError("");
 		try {
 			let r = await opened();
-			two.setStatus("");
+			two.setStage(undefined);
 			await navigator.clipboard.writeText(r.link);
 			toast("Link copied", {
 				description: "Open it in another tab: it joins as crew.",
 			});
 		} catch (err) {
-			two.setStatus("");
+			two.setStage(undefined);
 			setError(message(err));
 		}
 	};
@@ -195,10 +212,18 @@ export function Crew() {
 		if (!r || !h || !dest) return;
 		setError("");
 		from.setStatus("handing over");
+		from.setStage({ label: "Sending", progress: null });
 		try {
-			await bridge.handoff(r, h, dest);
+			await bridge.handoff(r, h, dest, {
+				progress: (sent, total) =>
+					from.setStage({
+						label: "Sending",
+						progress: total ? Math.round((sent / total) * 100) : null,
+					}),
+			});
 			from.setHosting(undefined);
 		} catch (err) {
+			from.setStage(undefined);
 			from.setStatus("host");
 			setError(`${message(err)} The machine stayed in ${from.name}.`);
 		}
@@ -241,7 +266,20 @@ export function Crew() {
 			<Match when={s.client()}>
 				{(c) => (
 					<Loading>
-						<Console client={c()} status={bar(s)} actions={actions(s)} />
+						<Console
+							client={c()}
+							status={bar(s)}
+							actions={actions(s)}
+							below={
+								<Show when={s.stage()}>
+									{(st) => (
+										<div class="seat-stage">
+											<StageBar stage={st()} />
+										</div>
+									)}
+								</Show>
+							}
+						/>
 					</Loading>
 				)}
 			</Match>
@@ -297,7 +335,7 @@ export function Crew() {
 							<span class="label">seat 2</span>
 							<p>Crew: joins through a room, as anyone with the link would.</p>
 							<Show
-								when={two.status()}
+								when={two.stage()}
 								fallback={
 									<div class="row start">
 										<Button
@@ -317,12 +355,9 @@ export function Crew() {
 									</div>
 								}
 							>
-								<p class="status">
-									<span class="led" data-state="thawing" />
-									<strong>{two.status()}</strong>
-								</p>
+								{(st) => <StageBar stage={st()} />}
 							</Show>
-							<Show when={room()}>
+							<Show when={!two.stage() && room()}>
 								{(r) => (
 									<>
 										<Qr text={r().link} label="Code to scan with a phone" />

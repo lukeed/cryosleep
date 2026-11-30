@@ -14,6 +14,7 @@ import {
 	Switch,
 } from "solid-js";
 
+import { StageBar } from "../components/stage";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as leave from "../lib/leave";
@@ -22,6 +23,7 @@ import { API } from "../lib/config";
 
 import type { Hosting, PeerInfo, Room as Crew } from "@cryosleep/bridge";
 import type { Client } from "@cryosleep/intercom";
+import type { Stage } from "../components/stage";
 
 const Console = lazy(() => import("../components/console"), {
 	export: "Console",
@@ -59,6 +61,7 @@ export function Room() {
 	let [hosting, setHosting] = createSignal<Hosting | undefined>();
 	let [peers, setPeers] = createSignal<PeerInfo[]>([]);
 	let [status, setStatus] = createSignal("");
+	let [stage, setStage] = createSignal<Stage | undefined>();
 	let [error, setError] = createSignal(
 		secret
 			? ""
@@ -69,7 +72,7 @@ export function Room() {
 
 	let join = async () => {
 		if (!secret) return;
-		setStatus("docking");
+		setStage({ label: "Connecting", progress: null });
 		try {
 			let [bridge, machine] = await Promise.all([
 				import("@cryosleep/bridge"),
@@ -86,15 +89,21 @@ export function Room() {
 			setPeers(r.peers());
 			r.watch(() => setPeers(r.peers()));
 			bridge.follow(r, {
-				resume: (p) => machine.resume(p),
+				resume(p) {
+					setStage({ label: "Restoring", progress: null });
+					return machine.resume(p);
+				},
 				progress: (got, total) =>
-					setStatus(
-						`receiving the machine ${total ? Math.round((got / total) * 100) : 0}%`,
-					),
+					setStage({
+						label: "Downloading",
+						progress: total ? Math.round((got / total) * 100) : null,
+					}),
+				failed: () => setStage(undefined),
 				async hosting(h) {
 					release();
 					release = leave.hold();
 					setHosting(h);
+					setStage(undefined);
 					setStatus("you are the host");
 					let local = await machine.attach(h.vm, {
 						host: h.host,
@@ -111,12 +120,14 @@ export function Room() {
 					setClient(undefined);
 					flush();
 					setClient(c);
+					setStage(undefined);
 					setStatus("aboard");
 				},
 			});
-			if (!r.host()) setStatus("waiting for the host");
+			if (!r.host())
+				setStage({ label: "Waiting for the host", progress: null });
 		} catch (err) {
-			setStatus("");
+			setStage(undefined);
 			setError(err instanceof Error ? err.message : String(err));
 		}
 	};
@@ -155,6 +166,15 @@ export function Room() {
 											<span class="led" data-state="running" />
 											<strong>{status()}</strong> · {peers().length + 1} aboard
 										</span>
+									}
+									below={
+										<Show when={stage()}>
+											{(st) => (
+												<div class="seat-stage">
+													<StageBar stage={st()} />
+												</div>
+											)}
+										</Show>
 									}
 									actions={
 										<Show
@@ -217,12 +237,7 @@ export function Room() {
 								onValueChange={(v) => setName(String(v))}
 							/>
 						</Field>
-						<Show when={status()}>
-							<p class="status">
-								<span class="led" data-state="thawing" />
-								<strong>{status()}</strong>
-							</p>
-						</Show>
+						<Show when={stage()}>{(st) => <StageBar stage={st()} />}</Show>
 						<Show when={error()}>
 							<p class="error">{error()}</p>
 						</Show>

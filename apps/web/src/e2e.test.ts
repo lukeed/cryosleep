@@ -523,8 +523,14 @@ describe("web", () => {
 		await other.getByRole("button", { name: "Join" }).click();
 		await screen(other, /before-4/);
 
+		let started = Date.now();
 		await two.getByRole("button", { name: "Join as seat 2" }).click();
+		await two
+			.getByRole("progressbar", { name: /Connecting|Opening a room/ })
+			.waitFor();
+		expect(await two.getByLabel("Invite link").count()).toBe(0);
 		await seen(two, /before-4/);
+		expect(Date.now() - started).toBeLessThan(5000);
 		await typeIn(two, "echo from-seat-$((1+1))");
 		await one.getByText("seat 2 is typing").waitFor();
 		await page.keyboard.press("Enter");
