@@ -477,6 +477,31 @@ describe("web", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("a hand-off the receiver can't resume leaves the machine with its host", async () => {
+		let page = await signedIn(`${origin}/d/crew`);
+		let one = page.getByRole("region", { name: "Seat 1" });
+		let two = page.getByRole("region", { name: "Seat 2" });
+		await one.getByRole("button", { name: "Start the machine" }).click();
+		await seen(one, /⇒/);
+		await typeIn(one, "echo kept-$((5*5))\n");
+		await seen(one, /kept-25/);
+		await two.getByRole("button", { name: "Bring seat 2 aboard" }).click();
+		await seen(two, /kept-25/);
+
+		await page.evaluate(() => {
+			WebAssembly.compileStreaming = () =>
+				Promise.reject(new Error("out of memory"));
+		});
+		await one.getByRole("button", { name: "Hand over" }).click();
+		await page.getByText(/The hand-off failed/).waitFor({ timeout: 60_000 });
+		await one.getByRole("button", { name: "Hand over" }).waitFor();
+		await seen(one, /kept-25/);
+		await typeIn(one, "echo still-$((6*7))\n");
+		await seen(one, /still-42/);
+		await seen(two, /still-42/);
+		expect(errors).toEqual([]);
+	});
+
 	test("the shuttle demo moves a running machine, and shows its link as a QR code", async () => {
 		let bytes = await demo("shuttle", "moving-$((5*5))");
 		let page = await signedIn(`${origin}/`);

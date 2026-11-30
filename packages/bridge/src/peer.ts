@@ -8,7 +8,7 @@ export type Wire = {
 	drain(to: string, lane: number): Promise<void>;
 };
 
-export const LANES = { intercom: 0, shuttle: 1 } as const;
+export const LANES = { intercom: 0, shuttle: 1, receipt: 2 } as const;
 export type Lane = keyof typeof LANES;
 
 const HIGH_WATER = 8 * 1024 * 1024;

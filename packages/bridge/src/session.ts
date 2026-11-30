@@ -6,7 +6,7 @@ import type { Manifest, Pod } from "@cryosleep/pod";
 import type { Machine as Freezable } from "@cryosleep/shuttle";
 import type { Room } from "./room";
 
-export type Hosted = Machine & Freezable;
+export type Hosted = Machine & Freezable & { stop?(): void };
 
 export type Hosting = {
 	vm: Hosted;
@@ -49,9 +49,85 @@ export function serve(
 	};
 }
 
+/** How long a hand-off waits for the receiver to say it resumed the machine, once the pod is sent, in ms. */
+const RECEIPT_MS = 120_000;
+
+type Receipt = { ok: true } | { ok: false; why: string };
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function message(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
+}
+
+function receipt(bytes: Uint8Array): Receipt | undefined {
+	try {
+		var value: unknown = JSON.parse(decoder.decode(bytes));
+	} catch {
+		return;
+	}
+	if (typeof value !== "object" || value === null || !("ok" in value)) return;
+	if (value.ok === true) return { ok: true };
+	return {
+		ok: false,
+		why: "why" in value ? String(value.why) : "it could not resume the machine",
+	};
+}
+
+/** Listens for the receiver's word on a hand-off: `answer` resolves when it resumed the machine, and rejects when it failed, left, or stayed quiet past `deadline(ms)`. */
+async function listen(
+	room: Room,
+	to: string,
+): Promise<{
+	answer: Promise<void>;
+	deadline(ms: number): void;
+	done(): void;
+}> {
+	let channel = await room.peer(to).channel("receipt");
+	let { promise: answer, resolve, reject } = Promise.withResolvers<void>();
+	let settled = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let settle = (fn: () => void) => {
+		if (settled) return;
+		settled = true;
+		clearTimeout(timer);
+		fn();
+	};
+	channel.receive((bytes) => {
+		let r = receipt(bytes);
+		if (!r) return;
+		settle(() =>
+			r.ok
+				? resolve()
+				: reject(new Error(`the receiver could not resume it: ${r.why}`)),
+		);
+	});
+	room.watch((e) => {
+		if (e.t === "left" && e.id === to)
+			settle(() => reject(new Error("the receiver left")));
+	});
+	return {
+		answer,
+		deadline(ms) {
+			timer = setTimeout(
+				() =>
+					settle(() =>
+						reject(
+							new Error(`the receiver did not resume it within ${ms / 1000} s`),
+						),
+					),
+				ms,
+			);
+		},
+		done: () => settle(() => resolve()),
+	};
+}
+
 /**
- * Hands the machine to peer `to`: freezes it, sends the pod encrypted with the room secret, then passes the host role. A machine that booted from a distro needs its `distro` (a handed-over one already knows it), or the pod cannot resume.
- * @example await bridge.handoff(room, hosting, nextPeer, { distro });
+ * Hands the machine to peer `to`, in two steps. The machine pauses at a snapshot while the pod travels, encrypted with the room secret, and the receiver resumes it. Once the receiver says it did, this machine stops and the host role passes. If it fails, leaves, or says nothing in time, this machine goes on from where it paused, still hosting, and `handoff` rejects. Returns the sealed pod it sent: `pod.open(data, room.secret)` resumes a copy of it.
+ * A machine that booted from a distro needs its `distro` (a handed-over one already knows it).
+ * @example let data = await bridge.handoff(room, hosting, nextPeer, { distro });
  */
 export async function handoff(
 	room: Room,
@@ -60,21 +136,48 @@ export async function handoff(
 	options: {
 		distro?: Manifest.Distro;
 		progress?: (sent: number, total: number) => void;
+		/** How long to wait for the receiver, once the pod is sent, in ms. @default 120000 */
+		patience?: number;
 	} = {},
-): Promise<void> {
-	await hosting.stop();
-	let p = await shuttle.suspend(hosting.vm, {
-		distro: options.distro ?? hosting.distro,
-	});
-	await shuttle.transmit(p, await room.peer(to).channel("shuttle"), {
-		key: room.secret,
-		progress: options.progress,
-	});
+): Promise<Blob> {
+	let sent: Blob | undefined;
+	let failure: unknown;
+	let receiver = await listen(room, to);
+	receiver.answer.catch(() => {});
+	await shuttle
+		.suspend(hosting.vm, {
+			distro: options.distro ?? hosting.distro,
+			async hold(p) {
+				try {
+					sent = await shuttle.transmit(
+						p,
+						await room.peer(to).channel("shuttle"),
+						{ key: room.secret, progress: options.progress },
+					);
+					receiver.deadline(options.patience ?? RECEIPT_MS);
+					await receiver.answer;
+					await hosting.stop();
+					return "stop";
+				} catch (err) {
+					failure = err;
+					return "continue";
+				} finally {
+					receiver.done();
+				}
+			},
+		})
+		.catch((err: unknown) => void (failure ??= err))
+		.finally(() => receiver.done());
+	if (failure !== undefined || !sent)
+		throw new Error(`The hand-off failed: ${message(failure)}`, {
+			cause: failure,
+		});
 	room.handoff(to);
+	return sent;
 }
 
 /**
- * Waits for the host to hand its machine over. When a pod arrives, resumes it with `resume`, adopts its terminals, and hosts.
+ * Waits for the host to hand its machine over. When a pod arrives, resumes it with `resume`, adopts its terminals, hosts, and tells the sender. When it can't, it tells the sender, which keeps the machine, and calls `failed`.
  * @example bridge.follow(room, { resume: (p) => shuttle.resume(p, { kernel: "/unkernel.wasm" }), hosting: (h) => show(h) });
  */
 export function follow(
@@ -82,21 +185,36 @@ export function follow(
 	options: {
 		resume(p: Pod): Promise<Hosted>;
 		hosting(h: Hosting): void;
+		failed?(err: unknown): void;
 		progress?: (got: number, total: number) => void;
 	},
 ): void {
-	let armed = new Set<string>();
+	let current: string | null = null;
 	let arm = async (id: string | null) => {
-		if (!id || id === room.you || armed.has(id)) return;
-		armed.add(id);
+		if (!id || id === room.you) return void (current = null);
+		if (id === current) return;
+		current = id;
 		let p = await shuttle.accept(await room.peer(id).channel("shuttle"), {
 			key: room.secret,
 			progress: options.progress,
 		});
-		let vm = await options.resume(p);
-		let hosting = { ...serve(room, vm), distro: p.manifest.distro };
-		await hosting.host.adopt(p.manifest.sessions);
-		options.hosting(hosting);
+		let reply = await room.peer(id).channel("receipt");
+		let vm: Hosted | undefined;
+		try {
+			vm = await options.resume(p);
+			let hosting = { ...serve(room, vm), distro: p.manifest.distro };
+			await hosting.host.adopt(p.manifest.sessions);
+			reply.send(encoder.encode(JSON.stringify({ ok: true })));
+			options.hosting(hosting);
+		} catch (err) {
+			vm?.stop?.();
+			reply.send(
+				encoder.encode(JSON.stringify({ ok: false, why: message(err) })),
+			);
+			current = null;
+			options.failed?.(err);
+			void arm(room.host()).catch(() => {});
+		}
 	};
 	void arm(room.host()).catch(() => {});
 	room.watch((e) => {

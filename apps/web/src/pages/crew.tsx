@@ -77,6 +77,7 @@ function seat(name: string) {
 					show((await machine.attach(h.vm, { host: h.host, name })).client);
 					setStatus("host");
 				},
+				failed: () => setStatus("crew"),
 			});
 		},
 	};
@@ -181,13 +182,14 @@ export function Crew() {
 		let h = from.hosting();
 		let dest = to.room()?.you;
 		if (!r || !h || !dest) return;
-		from.setHosting(undefined);
-		from.show(undefined);
+		setError("");
 		from.setStatus("handing over");
 		try {
 			await bridge.handoff(r, h, dest);
+			from.setHosting(undefined);
 		} catch (err) {
-			setError(message(err));
+			from.setStatus("host");
+			setError(`${message(err)} The machine stayed in ${from.name}.`);
 		}
 	};
 
@@ -210,7 +212,9 @@ export function Crew() {
 	);
 
 	let actions = (s: Seat): JSX.Element => (
-		<Show when={s.hosting() && other(s).room()}>
+		<Show
+			when={s.hosting() && other(s).room() && s.status() !== "handing over"}
+		>
 			<Button
 				class="button ghost"
 				data-agent-confirm={`Moves the machine to ${other(s).name}; it stops running in ${s.name}`}
