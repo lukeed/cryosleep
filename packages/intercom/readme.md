@@ -31,7 +31,9 @@ term.output.pipeTo(yourTerminal);
 term.write("uname -a\n");
 
 client.watch((sessions) => {
-  for (let s of sessions) console.log(s.title, s.crew, s.typing);
+	for (let s of sessions) {
+		console.log(s.title, s.crew, s.typing);
+	}
 });
 ```
 

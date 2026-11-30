@@ -28,9 +28,9 @@ let stream = client.tcp("example.com", 80);
 
 let writer = stream.writable.getWriter();
 await writer.write(
-  new TextEncoder().encode(
-    "GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n",
-  ),
+	new TextEncoder().encode(
+		"GET / HTTP/1.1\r\nHost: example.com\r\nConnection: close\r\n\r\n",
+	),
 );
 await stream.readable.pipeTo(toYourOutput);
 ```
@@ -49,12 +49,14 @@ import * as bun from "@cryosleep/wisp/bun";
 let wisp = bun.create({ motd: "hello" });
 
 Bun.serve({
-  port: 8080,
-  fetch(req, server) {
-    if (wisp.upgrade(req, server)) return;
-    return new Response("not found", { status: 404 });
-  },
-  websocket: wisp.websocket,
+	port: 8080,
+	fetch(req, server) {
+		if (wisp.upgrade(req, server)) {
+			return;
+		}
+		return new Response("not found", { status: 404 });
+	},
+	websocket: wisp.websocket,
 });
 ```
 
@@ -68,8 +70,8 @@ import * as node from "@cryosleep/wisp/node";
 let wisp = node.create();
 let server = createServer();
 new WebSocketServer({ server, handleProtocols: node.protocol }).on(
-  "connection",
-  (ws, req) => wisp.accept(ws, req),
+	"connection",
+	(ws, req) => wisp.accept(ws, req),
 );
 server.listen(8080);
 ```
@@ -80,7 +82,7 @@ server.listen(8080);
 import * as workers from "@cryosleep/wisp/workers";
 
 export default {
-  fetch: (req) => workers.handle(req, { motd: "hello from the edge" }),
+	fetch: (req) => workers.handle(req, { motd: "hello from the edge" }),
 };
 ```
 

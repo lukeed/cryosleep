@@ -50,8 +50,9 @@ let client = await intercom.client(b, { name: "host" });
 
 ```ts
 client.watch((sessions) => {
-  for (let s of sessions)
-    console.log(s.title, s.crew, s.typing ?? "nobody typing");
+	for (let s of sessions) {
+		console.log(s.title, s.crew, s.typing ?? "nobody typing");
+	}
 });
 ```
 
