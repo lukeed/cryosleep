@@ -725,8 +725,12 @@ describe("web", () => {
 		await onScreen(page, /serving dist\/ on http:\/\/localhost:8080/);
 		await tabs.nth(1).click();
 		await ready(page);
-		await typeShown(page, "wget -qO- localhost:8080\n");
-		await onScreen(page, /Pull request #12: add a dark theme/);
+		await typeShown(page, "wget -qO- localhost:8080; echo wget-exit-$?\n");
+		await onScreen(
+			page,
+			/Pull request #12: add a dark theme[\s\S]*wget-exit-0/,
+		);
+		expect(await shown(page).innerText()).not.toContain("wget:");
 		await typeShown(
 			page,
 			"sed -i 's/dark theme/light theme/' src/index.html && sh build.sh && wget -qO- localhost:8080\n",
