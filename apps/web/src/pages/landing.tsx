@@ -43,7 +43,7 @@ const PACKAGES: Package[] = [
 		name: "pod",
 		install: "npm i @cryosleep/pod",
 		text: "A running machine as one encrypted file: memory, processes and terminals.",
-		demo: { href: "/d/pod", label: "Thaw a machine frozen mid-command" },
+		demo: { href: "/d/pod", label: "Thaw a frozen machine" },
 	},
 	{
 		name: "blackbox",
@@ -55,19 +55,19 @@ const PACKAGES: Package[] = [
 		name: "shuttle",
 		install: "npm i @cryosleep/shuttle",
 		text: "Start on your laptop, continue on your phone. The machine moves, mid-command.",
-		demo: { href: "/d/shuttle", label: "Move a running machine to your phone" },
+		demo: { href: "/d/shuttle", label: "Move a running machine" },
 	},
 	{
 		name: "bridge",
 		install: "npm i @cryosleep/bridge",
 		text: "One machine, many people at the keyboard. Peer to peer, with the host role passed hand to hand.",
-		demo: { href: "/d/crew", label: "Hand a machine to a second seat" },
+		demo: { href: "/d/crew", label: "Hand a machine over" },
 	},
 	{
 		name: "intercom",
 		install: "npm i @cryosleep/intercom",
 		text: "Terminals shared live: who is on which one, who is typing, and scrollback for late joiners.",
-		demo: { href: "/d/crew", label: "Type in one seat, watch the other" },
+		demo: { href: "/d/crew", label: "Watch two seats type" },
 	},
 	{
 		name: "preflight",
@@ -75,7 +75,7 @@ const PACKAGES: Package[] = [
 		text: "Every pull request gets a machine with the branch already built. Reviewers run it instead of reading it.",
 		demo: {
 			href: "/d/preflight",
-			label: "Open the machine a pull request got",
+			label: "Open a PR's machine",
 		},
 	},
 	{
