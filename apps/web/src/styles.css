@@ -896,7 +896,7 @@ footer {
 	transition: width var(--t-in) linear;
 }
 
-.filling:not([data-value]) .filling-bar {
+.filling[data-indeterminate] .filling-bar {
 	width: 30%;
 	animation: scan 1.2s ease-in-out infinite;
 }
@@ -1244,7 +1244,7 @@ footer {
 	transition: width 0.2s linear;
 }
 
-.progress:not([data-value]) .progress-fill {
+.progress[data-indeterminate] .progress-fill {
 	animation: scan 1.2s ease-in-out infinite;
 }
 
