@@ -19,11 +19,11 @@ import { Qr } from "../components/qr";
 import { Unsupported } from "../components/unsupported";
 import * as support from "../lib/support";
 import * as analytics from "../lib/analytics";
-import * as auth from "../lib/auth";
 import { API } from "../lib/config";
-import { credentials } from "../lib/credentials";
+import { attempt } from "../lib/credentials";
 import * as leave from "../lib/leave";
 import * as machine from "../lib/machine";
+import * as limits from "../lib/limits";
 
 import type { Hosting, Room } from "@cryosleep/bridge";
 import type { Client } from "@cryosleep/intercom";
@@ -150,22 +150,26 @@ export function Crew() {
 		let r = room();
 		if (r) return r;
 		if (!vm || !local) throw new Error("Start the machine first.");
-		if (!auth.user())
-			two.setStage({ label: "Waiting for the human check", progress: null });
-		let creds = await credentials(check);
 		two.setStage({ label: "Opening a room", progress: null });
-		r = await bridge.create({
-			api: API,
-			web: location.origin,
-			name: one.name,
-			runs,
-			...creds,
-		});
+		r = await attempt(
+			check,
+			(creds) =>
+				bridge.create({
+					api: API,
+					web: location.origin,
+					name: one.name,
+					runs,
+					...creds,
+				}),
+			() =>
+				two.setStage({ label: "Waiting for the human check", progress: null }),
+		);
 		one.setHosting({
 			...bridge.serve(r, vm, local.host),
 			distro: machine.distro(),
 		});
 		one.board(r);
+		limits.watch(r);
 		setRoom(r);
 		analytics.track("invite", { from: "crew" });
 		return r;

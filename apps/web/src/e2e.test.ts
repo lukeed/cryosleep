@@ -747,6 +747,63 @@ describe("web", () => {
 		expect(errors).toEqual([]);
 	});
 
+	test("shares without a sign-in or a human check, and says when and why a daily limit stops it", async () => {
+		let page = await open(`${origin}/`);
+		await page.getByRole("button", { name: "Try it now" }).click();
+		await screen(page, /⇒/);
+		await ready(page);
+		await page.getByRole("button", { name: "Share" }).click();
+		await page.getByRole("button", { name: "Create link" }).click();
+		await page.getByLabel("Share link").waitFor({ timeout: 120_000 });
+		expect(await page.locator(".check-float iframe").count()).toBe(0);
+		await page.keyboard.press("Escape");
+
+		let resets = new Date(Date.now() + 3600_000).toISOString();
+		await page.route("**/api/pods", (route) =>
+			route.fulfill({
+				status: 429,
+				contentType: "application/json",
+				body: JSON.stringify({
+					error:
+						"You reached today's limit of 5 uploads. Sign in for 50 a day.",
+					code: "limit",
+					what: "uploads",
+					limit: 5,
+					resets,
+					signIn: true,
+				}),
+			}),
+		);
+		await page.getByRole("button", { name: "Move" }).click();
+		await page.getByRole("button", { name: "Stop and move" }).click();
+		let toastBox = page.locator('[data-slot="toast-title"]', {
+			hasText: "The machine did not move",
+		});
+		await toastBox.waitFor();
+		await page
+			.locator('[data-slot="toast-description"]', {
+				hasText: /limit of 5 uploads\. Sign in for 50 a day\. It resets at/,
+			})
+			.waitFor();
+		await type(page, "echo still-here-$((3*3))\n");
+		await screen(page, /still-here-9/);
+		errors = errors.filter((e) => !e.includes("429"));
+		expect(errors).toEqual([]);
+	});
+
+	test("a visitor who isn't signed in opens a free room, with no human check", async () => {
+		let page = await open(`${origin}/d/crew`);
+		let one = page.getByRole("region", { name: "Seat 1" });
+		let two = page.getByRole("region", { name: "Seat 2" });
+		await one.getByRole("button", { name: "Start the machine" }).click();
+		await seen(one, /⇒/);
+		await two.getByRole("button", { name: "Join as seat 2" }).click();
+		await seen(two, /⇒/);
+		expect(await page.locator(".check-float iframe").count()).toBe(0);
+		expect(await two.getByText("Waiting for the human check").count()).toBe(0);
+		expect(errors).toEqual([]);
+	});
+
 	test("explains a link without its key", async () => {
 		let page = await open(`${origin}/b/aaaaaaaaaaaaaaaaaaaaaa`);
 		await page.waitForSelector(".error");

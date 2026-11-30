@@ -25,7 +25,9 @@ let hosting = bridge.serve(room, vm);
 share(room.link); // https://cryosleep.dev/r#AGE-SECRET-KEY-1…
 ```
 
-Opening a room needs a signed-in `token`, or a `turnstile` response. The room's secret is in the fragment of its link, and the server sees only its hash.
+Signed in with a `token`, you can open 50 rooms a day, for 16 people each. Without one, each address gets 10 free rooms a day with no human check: each holds 4 people, relays up to 64 MB a day, and closes after an hour. Past those, a `turnstile` response opens 5 more. The room's secret is in the fragment of its link, and the server sees only its hash.
+
+A room tells you when a limit stops something: `room.limits` says how many people it holds and when it closes, `watch()` gets a `{ t: "notice", message }` event when the relay runs out for the day, and `room.closed` resolves with the `code` and `reason` when the room ends your connection (for example, `4010` when a free room's hour is up).
 
 ## Join a room
 
@@ -85,14 +87,16 @@ Hands the machine to peer `to`. Options: `distro`, `progress`.
 
 ### Room
 
-| Field             |                                                                     |
-| ----------------- | ------------------------------------------------------------------- |
-| `you`             | Your peer id.                                                       |
-| `secret`, `link`  | The room secret, and the link that holds it.                        |
-| `peers()`         | The others in the room: `{ id, name }`.                             |
-| `host()`          | Who hosts now, or `null`.                                           |
-| `watch(listener)` | Calls `listener` when peers come and go, and when the host changes. |
-| `close()`         | Leaves the room.                                                    |
+| Field             |                                                                             |
+| ----------------- | --------------------------------------------------------------------------- |
+| `you`             | Your peer id.                                                               |
+| `secret`, `link`  | The room secret, and the link that holds it.                                |
+| `peers()`         | The others in the room: `{ id, name }`.                                     |
+| `host()`          | Who hosts now, or `null`.                                                   |
+| `watch(listener)` | Calls `listener` when peers come and go, and when the host changes.         |
+| `limits`          | `{ peers, closes }`: how many people it holds, and when a free room closes. |
+| `closed`          | Resolves with `{ code, reason }` when the room ends this connection.        |
+| `close()`         | Leaves the room.                                                            |
 
 ### Options
 

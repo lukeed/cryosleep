@@ -25,7 +25,26 @@ let frozen = await shuttle.suspend(vm, { keep: true });
 let { url, expires } = await blackbox.share(frozen, { token });
 ```
 
-An upload needs a signed-in `token`, or a `turnstile` response for an anonymous one. A pod from a signed-in user lives 30 days; an anonymous pod lives one day. `expires` says when it melts.
+Signed in with a `token`, you can upload 50 pods a day of up to 256 MB, and each lives 30 days. Without one, each address gets 5 uploads a day with no human check, then 5 more after one (a `turnstile` response); those pods hold up to 25 MB and live one day. `expires` says when a pod melts.
+
+## Errors
+
+A refused request rejects with an `ApiError`: the API's sentence as its `message`, the HTTP `status`, and a `code` with `details` to act on:
+
+| `code`  | Status | Means                                                          | `details`                                                                |
+| ------- | ------ | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `check` | 428    | Today's free uploads are used up; send a `turnstile` response. |                                                                          |
+| `limit` | 429    | A daily limit is reached.                                      | `limit`, `resets` (an ISO time), `signIn` (whether signing in raises it) |
+| `size`  | 413    | The pod is larger than the plan allows.                        | `limit` in bytes, `signIn`                                               |
+
+```ts
+try {
+	await blackbox.share(frozen);
+} catch (err) {
+	if (err.code === "limit")
+		console.log(`${err.message} Again after ${err.details.resets}.`);
+}
+```
 
 ## Open
 

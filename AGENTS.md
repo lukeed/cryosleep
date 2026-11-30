@@ -54,6 +54,10 @@ Write the docs in plain technical English, the same as bongo's own. A package pa
 
 `apps/web/public/og/` holds the Open Graph cards: `site.png` for every page, `pod.png` for `/b/…` links and `room.png` for `/r`. `bun run --cwd apps/web og` renders them from `apps/web/og.ts` with Playwright's Chromium, the site fonts and the pixel art in `public/brand`; its output is committed. The web worker rewrites the meta tags for `/b/*` and `/r` (`run_worker_first` in `apps/web/wrangler.jsonc`). A pod link's preview never describes the pod: its key stays in the fragment.
 
+## Limits
+
+`apps/api/src/limits.ts` holds them. A visitor who is not signed in gets `FREE` each day per address (10 rooms, 5 uploads) with no human check; past that the API answers 428 with `code: "check"`, and the web app shows Turnstile then retries (`attempt` in `apps/web/src/lib/credentials.ts`). Rooms opened that way are "free" size in `apps/api/src/room.ts`: 4 people, 64 MB of relay a day, closed after an hour. Every refusal carries a sentence a person can act on, plus a `code` (`check`, `limit`, `size`) and its details (`limit`, `resets`, `signIn`); the web app shows them in toasts and popovers, and rooms send `notice` events and close reasons (`apps/web/src/lib/limits.ts`). When you add a limit, give it the same.
+
 ## Analytics
 
 The web app counts page views and eight custom events with [crowne](https://crowne.io): `thaw`, `share`, `invite`, `join`, `move`, `network:on`, `network:off` and `login` (`apps/web/src/lib/analytics.ts`). Props never carry a pod's id, link or key. Only the deploy build turns it on (`VITE_ANALYTICS=1`). The browser posts to `/e` on cryosleep.dev, and the web worker forwards to crowne with the `CROWNE_KEY` secret (a key with `events:write`) for the site in the `CROWNE_SITE` var. Without both, the worker drops events with a 204.

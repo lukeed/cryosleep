@@ -18,6 +18,7 @@ import { StageBar } from "../components/stage";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import * as leave from "../lib/leave";
+import * as limits from "../lib/limits";
 import * as support from "../lib/support";
 import { API } from "../lib/config";
 
@@ -85,6 +86,7 @@ export function Room() {
 				runs: support.machines(),
 			});
 			setRoom(r);
+			limits.watch(r);
 			analytics.track("join");
 			setPeers(r.peers());
 			r.watch(() => setPeers(r.peers()));

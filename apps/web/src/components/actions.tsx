@@ -43,8 +43,9 @@ import { asking } from "../lib/agent";
 import * as analytics from "../lib/analytics";
 import * as auth from "../lib/auth";
 import { API } from "../lib/config";
-import { credentials } from "../lib/credentials";
+import { attempt } from "../lib/credentials";
 import * as machine from "../lib/machine";
+import * as limits from "../lib/limits";
 import * as support from "../lib/support";
 
 import type { Kept } from "@cryosleep/blackbox";
@@ -210,25 +211,25 @@ export function Actions(props: {
 
 	let freeze = async () => {
 		try {
-			setShare({ stage: "working", label: "Checking", progress: null });
-			let creds = await credentials(check);
 			setShare({ stage: "working", label: "Freezing", progress: null });
 			let p = await shuttle.suspend(props.local.vm, {
 				keep: true,
 				distro: machine.distro(),
 				title: "shared from cryosleep.dev",
 			});
-			let shared = await blackbox.share(p, {
-				api: API,
-				web: location.origin,
-				...creds,
-				progress: (sent, total) =>
-					setShare({
-						stage: "working",
-						label: "Uploading",
-						progress: percent(sent, total),
-					}),
-			});
+			let shared = await attempt(check, (creds) =>
+				blackbox.share(p, {
+					api: API,
+					web: location.origin,
+					...creds,
+					progress: (sent, total) =>
+						setShare({
+							stage: "working",
+							label: "Uploading",
+							progress: percent(sent, total),
+						}),
+				}),
+			);
 			setShare({ stage: "done", link: shared.url, expires: shared.expires });
 			analytics.track("share", { signed_in: !!auth.user() });
 			if (!sharing())
@@ -241,15 +242,20 @@ export function Actions(props: {
 	let crew = async () => {
 		try {
 			setInvite({ stage: "working", label: "Opening", progress: null });
-			let creds = await credentials(check);
-			let opened = await bridge.create({
-				api: API,
-				web: location.origin,
-				name: auth.user()?.login ?? "host",
-				runs: support.machines(),
-				...creds,
-			});
+			let opened = await attempt(check, (creds) =>
+				bridge.create({
+					api: API,
+					web: location.origin,
+					name: auth.user()?.login ?? "host",
+					runs: support.machines(),
+					...creds,
+				}),
+			);
 			hosting = bridge.serve(opened, props.local.vm, props.local.host);
+			limits.watch(opened, () => {
+				setRoom(undefined);
+				setInvite(IDLE);
+			});
 			setRoom(opened);
 			setPeers(opened.peers());
 			opened.watch(() => setPeers(opened.peers()));
@@ -262,21 +268,34 @@ export function Actions(props: {
 
 	let move = async () => {
 		try {
-			setMoving({ stage: "working", label: "Checking", progress: null });
-			let creds = await credentials(check);
 			setMoving({ stage: "working", label: "Freezing", progress: null });
-			let sent = await shuttle.send(props.local.vm, {
+			let sent: Kept | undefined;
+			let failure: unknown;
+			await shuttle.suspend(props.local.vm, {
 				distro: machine.distro(),
-				api: API,
-				web: location.origin,
-				...creds,
-				progress: (done, total) =>
-					setMoving({
-						stage: "working",
-						label: "In transit",
-						progress: percent(done, total),
-					}),
+				async hold(p) {
+					try {
+						sent = await attempt(check, (creds) =>
+							blackbox.share(p, {
+								api: API,
+								web: location.origin,
+								...creds,
+								progress: (done, total) =>
+									setMoving({
+										stage: "working",
+										label: "Uploading",
+										progress: percent(done, total),
+									}),
+							}),
+						);
+						return "stop";
+					} catch (err) {
+						failure = err;
+						return "continue";
+					}
+				},
 			});
+			if (!sent) throw failure;
 			setMoving(IDLE);
 			analytics.track("move");
 			props.onMoved(sent);
@@ -356,6 +375,11 @@ export function Actions(props: {
 						<PopoverDescription class="sheet-body">
 							Anyone with the link can use this machine's terminals while this
 							tab is open.
+							<Show when={room() && limits.closes(room()!)}>
+								{(at) =>
+									` This free room holds ${room()!.limits.peers} people and closes at ${at()}; sign in for rooms that stay open.`
+								}
+							</Show>
 						</PopoverDescription>
 						<Slot
 							flow={invite()}
