@@ -11,7 +11,7 @@ npm install @cryosleep/blackbox
 
 blackbox uploads a sealed [pod](/docs/pod/) to the cryosleep API and gives you a link like `https://cryosleep.dev/b/<id>#<key>`. The key rides in the fragment, after the `#`. Browsers never send the fragment to a server, so the API stores bytes that it can't open.
 
-A bug report becomes a link, not a list of steps: the person who opens it gets the failing machine, with its files, its running programs, and its terminal.
+The person who opens a bug report link gets the failing machine, with its files, its running programs, and its terminal.
 
 <a class="demo-link" href="/d/blackbox"><span class="badge">demo</span><span>A bug someone froze, with the failing test in the terminal.&nbsp;→</span></a>
 
