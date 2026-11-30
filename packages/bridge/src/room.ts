@@ -25,7 +25,6 @@ export type Options = {
 	token?: string;
 	turnstile?: string;
 	relay?: peer.Options["relay"];
-	patience?: number;
 	fetch?: typeof fetch;
 	WebSocket?: typeof WebSocket;
 	RTCPeerConnection?: typeof RTCPeerConnection;
@@ -121,7 +120,6 @@ export async function join(
 		let made = peer.connect(wire, pid, {
 			ice: s.ice,
 			relay: options.relay,
-			patience: options.patience,
 			RTCPeerConnection: options.RTCPeerConnection,
 		});
 		peers.set(pid, made);

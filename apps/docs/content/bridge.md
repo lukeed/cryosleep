@@ -11,7 +11,7 @@ npm install @cryosleep/bridge
 
 A bridge **room** connects the people who know its secret. One of them hosts: the machine runs in their tab, and everyone else views its terminals through [intercom](/docs/intercom/). The host can hand the machine to another peer: it freezes, travels over the peer connection with [shuttle](/docs/shuttle/), and resumes with them, mid-command.
 
-Peers connect directly with WebRTC. Where a direct connection fails, frames go through the room server, signed and encrypted with keys from the room secret, so the server can't read them.
+Peers connect directly with WebRTC. Until a direct connection opens, and wherever one fails, frames go through the room server, signed and encrypted with keys from the room secret, so the server can't read them.
 
 <a class="demo-link" href="/d/crew"><span class="badge">demo</span><span>Two seats in one room: type in either, then hand the machine over.&nbsp;→</span></a>
 
@@ -102,4 +102,3 @@ Hands the machine to peer `to`. Options: `distro`, `progress`.
 | `name`               | `string`                        | How others see you.                                                                 |
 | `token`, `turnstile` | `string`                        | To open a room.                                                                     |
 | `relay`              | `"auto" \| "always" \| "never"` | `"always"` skips WebRTC; `"never"` waits for a direct connection. Default `"auto"`. |
-| `patience`           | `number`                        | How long to wait for a direct connection before the relay, in ms. Default `8000`.   |

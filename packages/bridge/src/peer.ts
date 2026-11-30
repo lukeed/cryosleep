@@ -96,11 +96,6 @@ export type Options = {
 	 * relays. @default "auto"
 	 */
 	relay?: "auto" | "always" | "never";
-	/**
-	 * How long `channel()` waits for a direct connection before it settles for
-	 * the relay, in ms. @default 8000
-	 */
-	patience?: number;
 	RTCPeerConnection?: typeof RTCPeerConnection;
 };
 
@@ -120,8 +115,9 @@ export type Peer = {
 
 type Merged = {
 	channel: Channel;
-	box: Inbox;
 	direct: Promise<Channel | undefined>;
+	/** Delivers a message that came through the relay, in order. */
+	relayed(message: Uint8Array): void;
 };
 
 /**
@@ -132,7 +128,7 @@ type Merged = {
  * 	let p = peer.connect(wire, "abc12345", { ice });
  */
 export function connect(wire: Wire, id: string, options: Options): Peer {
-	let { relay = "auto", patience = 8000 } = options;
+	let { relay = "auto" } = options;
 	let polite = wire.you > id;
 	let lanes = new Map<number, Merged>();
 	let pc: RTCPeerConnection | undefined;
@@ -167,13 +163,36 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 		});
 		let opened: Channel | undefined;
 		let waiting: Uint8Array[] = [];
+		let relayed = 0;
+		let heard = 0;
+		/**
+		 * How many relayed messages the peer sent before its direct link opened,
+		 * once its fence arrives.
+		 */
+		let fence: number | undefined;
+		let held: Uint8Array[] = [];
+		let release = () => {
+			if (fence === undefined || heard < fence) return;
+			for (let m of held.splice(0)) box.push(m);
+		};
 		let direct = new Promise<Channel | undefined>((resolve) => {
 			if (!dc) return resolve(undefined);
 			let ready = () => {
-				opened = wrap(dc);
-				opened.receive((m) => box.push(m));
-				for (let m of waiting.splice(0)) opened.send(m);
-				resolve(opened);
+				let link = wrap(dc);
+				link.receive((m) => {
+					if (fence === undefined) {
+						fence = new DataView(m.buffer, m.byteOffset).getUint32(0, true);
+						return release();
+					}
+					if (heard >= fence && !held.length) box.push(m);
+					else held.push(m.slice());
+				});
+				let count = new Uint8Array(4);
+				new DataView(count.buffer).setUint32(0, relayed, true);
+				link.send(count);
+				opened = link;
+				for (let m of waiting.splice(0)) link.send(m);
+				resolve(link);
 			};
 			if (dc.readyState === "open") ready();
 			else dc.addEventListener("open", ready, { once: true });
@@ -183,6 +202,7 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 			send(message) {
 				if (opened) return opened.send(message);
 				if (relay === "never") return void waiting.push(message.slice());
+				relayed++;
 				wire.relay(id, lane, message);
 			},
 			receive: (fn) => box.listen(fn),
@@ -194,23 +214,22 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 				return wire.drain(id, lane);
 			},
 		};
-		lanes.set(lane, { channel, box, direct });
+		lanes.set(lane, {
+			channel,
+			direct,
+			relayed(m) {
+				heard++;
+				box.push(m);
+				release();
+			},
+		});
 	}
 
 	return {
 		id,
 		async channel(name) {
 			let merged = lanes.get(LANES[name])!;
-			if (relay === "always") return merged.channel;
-			let timer: ReturnType<typeof setTimeout> | undefined;
-			let timeout = new Promise<undefined>((r) => {
-				timer = setTimeout(
-					() => r(undefined),
-					relay === "never" ? 2 ** 31 - 1 : patience,
-				);
-			});
-			await Promise.race([merged.direct, timeout]);
-			clearTimeout(timer);
+			if (relay === "never") await merged.direct;
 			return merged.channel;
 		},
 		async signal(data) {
@@ -237,7 +256,7 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 			}
 		},
 		relay(lane, data) {
-			lanes.get(lane)?.box.push(data.slice());
+			lanes.get(lane)?.relayed(data.slice());
 		},
 		close() {
 			pc?.close();
