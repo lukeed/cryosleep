@@ -116,6 +116,65 @@ describe("intercom", () => {
 		expect(seen.filter((l) => l[0]?.typing === "bob").length).toBeLessThan(4);
 	});
 
+	test("only one viewer answers the shell's terminal questions, and answers are not typing", async () => {
+		let h = intercom.host(await machine(), { typing: 5000 });
+		let alice = await viewer(h, "alice");
+		let bob = await viewer(h, "bob");
+		let a = await alice.open({ cols: 80, rows: 24 });
+		let b = await bob.open({ cols: 80, rows: 24, session: a.id });
+		let seenA = reader(a);
+		reader(b);
+		a.write("cat -v\n");
+		await new Promise((res) => setTimeout(res, 300));
+		b.write("\x1b[3;9R");
+		a.write("\x1b[4;9R");
+		await new Promise((res) => setTimeout(res, 300));
+		expect(alice.sessions()[0]?.typing).toBe("alice");
+		b.write("\x1b[5;9R");
+		await new Promise((res) => setTimeout(res, 300));
+		expect(alice.sessions()[0]?.typing).toBe("alice");
+		a.write("x\n");
+		let text = await seenA(/\^\[\[4;9Rx/);
+		expect(text).not.toContain("^[[3;9R");
+		expect(text).not.toContain("^[[5;9R");
+	});
+
+	test("a resumed session drops the shell's old terminal questions until someone types", async () => {
+		let out!: ReadableStreamDefaultController<Uint8Array>;
+		let encoder = new TextEncoder();
+		let pty = {
+			pid: 1,
+			sessionId: "s1",
+			cols: 80,
+			rows: 24,
+			output: new ReadableStream<Uint8Array>({
+				start: (c) => void (out = c),
+			}),
+			write: async () => {},
+			resize() {},
+			ended: new Promise(() => {}),
+		};
+		let vm = {
+			spawn: () => Promise.reject(new Error("unused")),
+			attach: async () => pty,
+		} as unknown as intercom.Machine;
+		let h = intercom.host(vm);
+		let client = await viewer(h, "a");
+		await h.adopt(["s1"]);
+		let t = await client.open({ cols: 80, rows: 24, session: "s1" });
+		let seen = reader(t);
+		out.enqueue(encoder.encode("old prompt \x1b[6n"));
+		let replayed = await seen(/old prompt/);
+		expect(replayed).not.toContain("\x1b[6n");
+
+		t.write("x");
+		while (client.sessions()[0]?.typing !== "a") {
+			await new Promise((res) => setTimeout(res, 10));
+		}
+		out.enqueue(encoder.encode("new prompt \x1b[6n"));
+		await seen(/new prompt \x1b\[6n/);
+	});
+
 	test("a viewer that falls behind skips ahead to the screen instead of queueing everything", async () => {
 		let h = intercom.host(await machine(), { scrollback: 64 * 1024 });
 		let alice = await viewer(h, "alice");

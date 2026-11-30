@@ -80,6 +80,12 @@ type Shared = {
 	viewers: Map<Viewer, number>;
 	/** Who typed last, while they still count as typing. */
 	typing: string | undefined;
+	/**
+	 * Adopted after a restore, and nobody has typed since: its output so far is
+	 * the replay of old output, and its terminal questions were answered long
+	 * ago.
+	 */
+	fresh: boolean;
 	pause: ReturnType<typeof setTimeout> | undefined;
 };
 
@@ -118,12 +124,43 @@ function history(scrollback: Uint8Array[]): Uint8Array {
 		scrollback,
 		scrollback.reduce((n, c) => n + c.length, 0),
 	);
-	let out = new Uint8Array(all.length);
+	return without(all, query);
+}
+
+/**
+ * The length of a terminal's answer at `i` (a cursor position, a status, device
+ * attributes, a color), or 0. A terminal sends one for each question a program
+ * asks.
+ */
+function answer(b: Uint8Array, i: number): number {
+	if (b[i] !== ESC) return 0;
+	if (b[i + 1] === 0x5b) {
+		let j = i + 2;
+		if (b[j] === 0x3f || b[j] === 0x3e) j++;
+		while ((b[j]! >= 0x30 && b[j]! <= 0x39) || b[j] === 0x3b) j++;
+		let end = b[j];
+		return end === 0x52 || end === 0x6e || end === 0x63 ? j - i + 1 : 0;
+	}
+	if (b[i + 1] === 0x5d) {
+		let j = i + 2;
+		while (j < b.length && j - i < 64 && b[j] !== BEL && b[j] !== ESC) j++;
+		if (b[j] === BEL) return j - i + 1;
+		if (b[j] === ESC && b[j + 1] === 0x5c) return j - i + 2;
+	}
+	return 0;
+}
+
+/** `bytes` without the sequences `match` finds. */
+function without(
+	bytes: Uint8Array,
+	match: (b: Uint8Array, i: number) => number,
+): Uint8Array {
+	let out = new Uint8Array(bytes.length);
 	let n = 0;
-	for (let i = 0; i < all.length;) {
-		let skip = query(all, i);
+	for (let i = 0; i < bytes.length;) {
+		let skip = match(bytes, i);
 		if (skip) i += skip;
-		else out[n++] = all[i++]!;
+		else out[n++] = bytes[i++]!;
 	}
 	return out.subarray(0, n);
 }
@@ -291,7 +328,7 @@ export function host(vm: Machine, options: Options = {}): Host {
 			s.kept -= s.scrollback.shift()!.length;
 	};
 
-	let track = (pty: Pty, title: string): Shared => {
+	let track = (pty: Pty, title: string, fresh = false): Shared => {
 		let id = pty.sessionId ?? `pid-${pty.pid}`;
 		let s: Shared = {
 			id,
@@ -302,13 +339,15 @@ export function host(vm: Machine, options: Options = {}): Host {
 			viewers: new Map(),
 			typing: undefined,
 			pause: undefined,
+			fresh,
 		};
 		shared.set(id, s);
 		void (async () => {
 			let reader = pty.output.getReader();
 			for (let r = await reader.read(); !r.done; r = await reader.read()) {
-				keep(s, r.value);
-				for (let [v, stream] of s.viewers) emit(v, stream, r.value);
+				let chunk = s.fresh ? without(r.value, query) : r.value;
+				keep(s, chunk);
+				for (let [v, stream] of s.viewers) emit(v, stream, chunk);
 			}
 		})().catch(() => {});
 		void pty.ended.then((end) => {
@@ -385,8 +424,14 @@ export function host(vm: Machine, options: Options = {}): Host {
 		if (f.kind === Kind.Data) {
 			let s = v.streams.get(f.stream);
 			if (!s) return;
-			typed(s, v.name);
-			await s.pty.write(f.payload.slice());
+			let keys = without(f.payload, answer);
+			let answers = s.viewers.keys().next().value === v;
+			if (keys.length) {
+				s.fresh = false;
+				typed(s, v.name);
+			}
+			let sent = answers ? f.payload.slice() : keys;
+			if (sent.length) await s.pty.write(sent);
 			return;
 		}
 		let body = record(frame.json(f.payload));
@@ -430,7 +475,7 @@ export function host(vm: Machine, options: Options = {}): Host {
 			for (let id of ids) {
 				if (shared.has(id)) continue;
 				let pty = await vm.attach(id, { replay: true });
-				track(pty, `shell ${shared.size + 1}`);
+				track(pty, `shell ${shared.size + 1}`, true);
 			}
 			broadcast();
 		},
