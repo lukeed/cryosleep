@@ -1,6 +1,8 @@
 export type PeerInfo = {
 	id: string;
 	name: string;
+	/** Whether the peer can run a machine, so it can take one in a hand-off. */
+	runs: boolean;
 };
 
 export type Event =
@@ -38,12 +40,16 @@ function record(value: unknown): Record<string, unknown> | undefined {
 
 /**
  * Joins a room's WebSocket with `proof` (sha256 of the secret) and waits for the welcome.
- * @example let s = await signal.connect(url, proof, "alice");
+ * @example let s = await signal.connect(url, proof, { name: "alice", runs: true });
  */
+function info(id: string, r: Record<string, unknown>): PeerInfo {
+	return { id, name: String(r.name ?? ""), runs: r.runs !== false };
+}
+
 export function connect(
 	url: string,
 	proof: string,
-	name: string,
+	me: { name: string; runs: boolean },
 	Socket: typeof WebSocket = WebSocket,
 ): Promise<Signaling> {
 	let ws = new Socket(url);
@@ -57,7 +63,7 @@ export function connect(
 	let self: Signaling | undefined;
 
 	ws.addEventListener("open", () =>
-		ws.send(JSON.stringify({ t: "join", proof, name })),
+		ws.send(JSON.stringify({ t: "join", proof, ...me })),
 	);
 	ws.addEventListener("close", (e) => {
 		close(e.code);
@@ -77,8 +83,7 @@ export function connect(
 			let peers = new Map<string, PeerInfo>();
 			for (let p of Array.isArray(msg.peers) ? msg.peers : []) {
 				let r = record(p);
-				if (typeof r?.id === "string")
-					peers.set(r.id, { id: r.id, name: String(r.name ?? "") });
+				if (typeof r?.id === "string") peers.set(r.id, info(r.id, r));
 			}
 			self = {
 				you: String(msg.you),
@@ -109,10 +114,7 @@ export function connect(
 		let event: Event | undefined;
 		let peer = record(msg.peer);
 		if (msg.t === "peer" && typeof peer?.id === "string") {
-			event = {
-				t: "peer",
-				peer: { id: peer.id, name: String(peer.name ?? "") },
-			};
+			event = { t: "peer", peer: info(peer.id, peer) };
 			self.peers.set(peer.id, event.peer);
 		} else if (msg.t === "left" && typeof msg.id === "string") {
 			event = { t: "left", id: msg.id };

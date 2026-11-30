@@ -17,6 +17,8 @@ type Peer = {
 	name: string;
 	host: boolean;
 	joined: boolean;
+	/** Whether the peer's browser can run a machine, so it can take one in a hand-off. */
+	runs: boolean;
 };
 
 type Message = Record<string, unknown> & { t: string };
@@ -83,6 +85,7 @@ export class Room extends DurableObject<Env> {
 			id: peerId(),
 			name: "",
 			host: false,
+			runs: false,
 			joined: false,
 		} satisfies Peer);
 		return new Response(null, { status: 101, webSocket: client });
@@ -179,11 +182,12 @@ export class Room extends DurableObject<Env> {
 			return ws.close(4029, "room is full");
 		let name =
 			typeof message.name === "string" ? message.name.slice(0, 40) : "guest";
-		let joined: Peer = { ...peer, name, joined: true };
+		let runs = message.runs !== false;
+		let joined: Peer = { ...peer, name, runs, joined: true };
 		this.#set(ws, joined);
 		let peers = this.#joined()
 			.filter(([other]) => other !== ws)
-			.map(([, p]) => ({ id: p.id, name: p.name, host: p.host }));
+			.map(([, p]) => ({ id: p.id, name: p.name, host: p.host, runs: p.runs }));
 		this.#send(ws, {
 			t: "welcome",
 			you: joined.id,
@@ -192,7 +196,7 @@ export class Room extends DurableObject<Env> {
 			ice: await this.#turn(),
 		});
 		this.#broadcast(
-			{ t: "peer", peer: { id: joined.id, name, host: false } },
+			{ t: "peer", peer: { id: joined.id, name, host: false, runs } },
 			ws,
 		);
 		await this.ctx.storage.setAlarm(Date.now() + IDLE);

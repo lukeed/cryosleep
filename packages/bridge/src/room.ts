@@ -16,6 +16,8 @@ export type Options = {
 	/** @default "https://cryosleep.dev" */
 	web?: string;
 	name?: string;
+	/** Whether this peer can run a machine, so others may hand it one. @default true */
+	runs?: boolean;
 	/** A user access token; rooms can also be opened anonymously with `turnstile`. */
 	token?: string;
 	turnstile?: string;
@@ -79,7 +81,7 @@ export async function join(
 	let s: Signaling = await signal.connect(
 		`${api.replace(/^http/, "ws")}/api/rooms/${id}/ws`,
 		proof,
-		options.name ?? "guest",
+		{ name: options.name ?? "guest", runs: options.runs ?? true },
 		options.WebSocket,
 	);
 	let keys = await crypt.derive(secret);

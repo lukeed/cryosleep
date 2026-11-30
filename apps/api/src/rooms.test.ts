@@ -171,13 +171,20 @@ describe("rooms", () => {
 
 		let bob = await connect(id);
 		bob.send(
-			JSON.stringify({ t: "join", proof: await proof(secret), name: "bob" }),
+			JSON.stringify({
+				t: "join",
+				proof: await proof(secret),
+				name: "bob",
+				runs: false,
+			}),
 		);
 		let b = await bob.next("welcome");
-		expect(b.peers).toEqual([{ id: a.you, name: "alice", host: false }]);
+		expect(b.peers).toEqual([
+			{ id: a.you, name: "alice", host: false, runs: true },
+		]);
 		expect(await alice.next("peer")).toEqual({
 			t: "peer",
-			peer: { id: b.you, name: "bob", host: false },
+			peer: { id: b.you, name: "bob", host: false, runs: false },
 		});
 
 		alice.send(JSON.stringify({ t: "claim" }));
