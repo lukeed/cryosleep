@@ -1,0 +1,39 @@
+{{#var home = $page.path === '/docs/'}}
+{{#var title = home ? 'Docs · cryosleep' : $page.title + ' · cryosleep docs'}}
+{{#var summary = $page.summary || $site.description}}
+<!doctype html>
+<html lang="{{ $site.lang }}">
+<head>
+	<meta charset="utf-8"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<title>{{ title }}</title>
+	<meta name="description" content="{{ summary }}"/>
+	<link rel="canonical" href="{{ $page.url }}"/>
+	<meta property="og:type" content="website"/>
+	<meta property="og:site_name" content="cryosleep"/>
+	<meta property="og:title" content="{{ title }}"/>
+	<meta property="og:description" content="{{ summary }}"/>
+	<meta property="og:url" content="{{ $page.url }}"/>
+	<meta property="og:image" content="https://cryosleep.dev/og/site.png"/>
+	<meta property="og:image:width" content="1200"/>
+	<meta property="og:image:height" content="630"/>
+	<meta name="twitter:card" content="summary_large_image"/>
+	<meta name="theme-color" content="#071216"/>
+	<link rel="icon" type="image/svg+xml" href="/pod.svg"/>
+	<bongo:asset preload src="fonts/chakra-petch-600.woff2" />
+	<bongo:asset preload src="fonts/plex-sans-400.woff2" />
+	<bongo:asset preload src="fonts/plex-mono-400.woff2" />
+	<bongo:style src="style.css"></bongo:style>
+</head>
+<body>
+	<header class="top">
+		<a class="brand" href="/" aria-label="cryosleep home"><img src="<bongo:asset src='img/lockup.svg' />" alt="" width="122" height="20"/></a>
+		<nav class="top-nav" aria-label="Site">
+			<a href="/docs/"{{#if $page.path.startsWith('/docs/')}} aria-current="true"{{/if}}>Docs</a>
+			<a href="/#ecosystem">Demos</a>
+		</nav>
+	</header>
+{{{ $page.content }}}
+	<bongo:script src="main.ts"></bongo:script>
+</body>
+</html>

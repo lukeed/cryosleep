@@ -1,0 +1,2 @@
+# tempura templates, which no formatter parses
+apps/docs/**/*.hbs

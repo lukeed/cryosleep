@@ -22,6 +22,9 @@
     "packages/*/src",
     "apps/web/src/**/*.test.ts",
     "apps/web/og.ts",
+    "apps/web/demos.ts",
+    "apps/docs/*.ts",
+    "apps/docs/assets/*.ts",
     "build.ts"
   ]
 }

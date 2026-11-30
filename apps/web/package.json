@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "assets": "bun assets.ts",
-    "build": "bun assets.ts && vite build",
+    "build": "bun assets.ts && vite build && bun run --cwd ../docs build && mkdir -p dist/docs && cp -R ../docs/public/. dist/docs/",
     "deploy": "wrangler deploy",
     "og": "bun og.ts",
     "demos": "bun demos.ts"

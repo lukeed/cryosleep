@@ -46,6 +46,7 @@ jobs:
       - run: bun check -p apps/web
       - run: bun check -p apps/web/tsconfig.worker.json
       - run: bun run build
+      - run: bun run --cwd apps/docs build
       - run: bun test
 
   deploy:

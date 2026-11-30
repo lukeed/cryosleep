@@ -8,7 +8,7 @@ Before every commit:
 
 1. `bun fmt --check` passes.
 2. Type checks pass: `bun check`, `bun check -p apps/api`, `bun check -p apps/tcp`, `bun check -p apps/web`, `bun check -p apps/web/tsconfig.worker.json`.
-3. `bun run build` passes.
+3. `bun run build` and `bun run --cwd apps/docs build` pass.
 4. `bun test` passes. It boots real VMs, runs the API in Miniflare, and drives headless Chromium (`bunx playwright install chromium` once). About a minute.
 
 Done when every command exits 0. Run each one on its own, or with `set -o pipefail`: piping a check into `tail` hides its exit code.
@@ -43,6 +43,12 @@ The web app is Solid 2.0. `onSettled` returns its cleanup function (`onCleanup` 
 - TCP: `bunx wrangler dev --ip 127.0.0.1 --port 8798 --var LOCAL_DEV:1 --var API_ORIGIN:http://127.0.0.1:8799 --persist-to ../api/.wrangler/state` in `apps/tcp`, so it shares the API's local D1. Its `.dev.vars` holds the same `TOKEN_SECRET` as the API's. With `LOCAL_DEV`, a guest reaches your machine's `127.0.0.1` at `10.0.2.2`.
 - Web: `bun run --cwd apps/web assets` once, then `VITE_API=http://127.0.0.1:8799 VITE_TCP=ws://127.0.0.1:8798/ bunx vite --host 127.0.0.1` in `apps/web`. Machines get a network only when you are signed in when they boot.
 - Use `127.0.0.1`, not `localhost`: wrangler can bind one address family and the browser try the other.
+
+## Docs
+
+`apps/docs` is a [bongo](https://bongo.build) site, served at `cryosleep.dev/docs/`: one page per package in `content/`, plus an intro and a quick start. `$site.url` ends in `/docs/`, so every link and asset path starts with `/docs/`. `bun run --cwd apps/web build` builds it and copies it into the web app's `dist/docs/`, so the web worker serves it as static assets. `bun run --cwd apps/docs dev` serves it alone while you write. The tempura templates (`*.hbs`) are in `.prettierignore`: no formatter parses them.
+
+Write the docs in plain technical English, the same as bongo's own. A package page starts with its install command, what it does, and its demo link, then its API. When a package's API changes, change its page in the same commit.
 
 ## Link previews
 
