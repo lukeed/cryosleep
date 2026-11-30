@@ -19,9 +19,11 @@ import { build, createServer, preview } from "vite";
 import { worker } from "../../api/src/testing";
 import * as tcp from "../../tcp/src/testing";
 
+import { alpine, bug, counter, FROZEN, starboard } from "../demos/build";
 import image from "./distro.json";
 import { DEMOS } from "./lib/demos";
 
+import type { Pod } from "@cryosleep/pod";
 import type { Browser, Locator, Page } from "playwright";
 import type { PreviewServer, ViteDevServer } from "vite";
 import type { Worker } from "../../api/src/testing";
@@ -151,9 +153,13 @@ async function ready(page: Page): Promise<void> {
 		let ok = await page
 			.waitForFunction(
 				(n) =>
-					(document.querySelector(".xterm-rows")?.textContent ?? "").includes(
-						`ready-${n}`,
-					),
+					(
+						[
+							...document.querySelectorAll<HTMLElement>(
+								".screen-panel .xterm-rows",
+							),
+						].find((e) => e.offsetParent !== null)?.textContent ?? ""
+					).includes(`ready-${n}`),
 				i * 7,
 				{ timeout: 2000 },
 			)
@@ -171,14 +177,19 @@ async function screen(page: Page, pattern: RegExp): Promise<void> {
 		await page.waitForFunction(
 			(re) =>
 				new RegExp(re).test(
-					document.querySelector(".xterm-rows")?.textContent ?? "",
+					[
+						...document.querySelectorAll<HTMLElement>(
+							".screen-panel .xterm-rows",
+						),
+					].find((e) => e.offsetParent !== null)?.textContent ?? "",
 				),
 			pattern.source,
 			{ timeout: 60_000 },
 		);
 	} catch (err) {
 		let text = await page
-			.locator(".xterm-rows")
+			.locator(".screen-panel:visible .xterm-rows")
+			.first()
 			.innerText()
 			.catch(() => "(no terminal)");
 		throw new Error(`waited for ${pattern} on screen:\n${text.slice(-1500)}`, {
@@ -188,7 +199,7 @@ async function screen(page: Page, pattern: RegExp): Promise<void> {
 }
 
 async function type(page: Page, text: string): Promise<void> {
-	await page.locator(".xterm").first().click();
+	await page.locator(".screen-panel:visible .xterm").first().click();
 	await page.keyboard.type(text);
 }
 
@@ -203,6 +214,50 @@ async function seen(seat: Locator, pattern: RegExp): Promise<void> {
 async function typeIn(seat: Locator, text: string): Promise<void> {
 	await seat.locator(".xterm").click();
 	await seat.page().keyboard.type(text);
+}
+
+/** The terminal on screen: the active tab's. */
+function shown(page: Page): Locator {
+	return page.locator(".screen-panel:visible .xterm-rows").first();
+}
+
+/** Waits for `pattern` in the terminal on screen. */
+async function onScreen(page: Page, pattern: RegExp): Promise<void> {
+	await shown(page)
+		.filter({ hasText: pattern })
+		.waitFor({ timeout: 60_000 })
+		.catch(async (err: unknown) => {
+			throw new Error(
+				`waited for ${pattern} on screen:\n${(await shown(page).innerText()).slice(-1500)}`,
+				{ cause: err },
+			);
+		});
+}
+
+/** Types into the terminal on screen. */
+async function typeShown(page: Page, text: string): Promise<void> {
+	await page.locator(".screen-panel:visible .xterm").first().click();
+	await page.keyboard.type(text);
+}
+
+/**
+ * The real demo pod `name`, made by the same builder as `bun run demos` and
+ * frozen against this test site's distro, restored on its page.
+ */
+async function real(
+	name: string,
+	build: (web: string) => Promise<Pod>,
+): Promise<Page> {
+	let sealed = await pod.seal(await build(origin), DEMOS[name]!.key);
+	let bytes = new Uint8Array(await new Response(sealed.stream).arrayBuffer());
+	let page = await open(`${origin}/`);
+	await page.route(`**/demos/${DEMOS[name]!.file}`, (route) =>
+		route.fulfill({ body: Buffer.from(bytes) }),
+	);
+	await page.goto(`${origin}/d/${name}`);
+	await page.getByRole("button", { name: "Restore", exact: true }).click();
+	await shown(page).waitFor({ timeout: 60_000 });
+	return page;
 }
 
 /**
@@ -627,6 +682,59 @@ describe("web", () => {
 				.isDisabled(),
 		).toBe(true);
 		await context.close();
+	});
+
+	test("the pod demo keeps counting, then its steps work", async () => {
+		let page = await real("pod", async (web) =>
+			counter(await alpine(web), FROZEN, "frozen mid-command"),
+		);
+		await onScreen(page, /counting: \d+/);
+		let at = async () => {
+			let text = (await shown(page).innerText()).trim();
+			return Number(/counting: (\d+)\s*$/.exec(text)?.[1] ?? 0);
+		};
+		let first = await at();
+		await page.waitForTimeout(2500);
+		expect(await at()).toBeGreaterThan(first);
+		await typeShown(page, "\x03");
+		await ready(page);
+		await typeShown(page, "ls; cat README\n");
+		await onScreen(page, /README[\s\S]*frozen mid-command/);
+		expect(errors).toEqual([]);
+	});
+
+	test("the blackbox demo shows the failing test, and the fix makes it pass", async () => {
+		let page = await real("blackbox", async (web) => bug(await alpine(web)));
+		await onScreen(page, /FAIL {2}expected 60, got 50/);
+		await ready(page);
+		await typeShown(page, "cat BUG.md\n");
+		await onScreen(page, /The checkout total is wrong/);
+		await typeShown(
+			page,
+			"sed -i 's/NR > 1/NR >= 1/' total.sh && sh test.sh\n",
+		);
+		await onScreen(page, /PASS {2}the total is 60/);
+		expect(errors).toEqual([]);
+	});
+
+	test("the preflight demo serves its page on 8080, and a rebuild changes it", async () => {
+		let page = await real("preflight", starboard);
+		let tabs = page.getByRole("tab");
+		await tabs.nth(1).waitFor({ timeout: 60_000 });
+		expect(await tabs.count()).toBe(2);
+		await onScreen(page, /serving dist\/ on http:\/\/localhost:8080/);
+		await tabs.nth(1).click();
+		await ready(page);
+		await typeShown(page, "wget -qO- localhost:8080\n");
+		await onScreen(page, /Pull request #12: add a dark theme/);
+		await typeShown(
+			page,
+			"sed -i 's/dark theme/light theme/' src/index.html && sh build.sh && wget -qO- localhost:8080\n",
+		);
+		await onScreen(page, /add a light theme/);
+		await tabs.nth(0).click();
+		await onScreen(page, /GET \//);
+		expect(errors).toEqual([]);
 	});
 
 	test("explains a link without its key", async () => {

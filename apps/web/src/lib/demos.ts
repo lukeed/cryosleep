@@ -32,7 +32,7 @@ export const PAGES: Record<string, Page> = {
 		steps: [
 			"The counter kept its number through the freeze.",
 			"Press Ctrl-C to stop it, then look around: ls, cat README, vi.",
-			"Share freezes a copy of your own as a link.",
+			"Share, then Create link, makes a link to your own copy.",
 		],
 	},
 	blackbox: {

@@ -1,35 +1,35 @@
 {
 	"pod": {
-		"file": "pod-03a46256b3ae64f9.pod",
-		"key": "AGE-SECRET-KEY-1QERGMA4YFLMNFFLJ0KQ8L9VJRQU57DXWPZ96GRNT2DRVYY8MWSFSASGQCK",
-		"size": 4085938,
+		"file": "pod-19f9e2814d773278.pod",
+		"key": "AGE-SECRET-KEY-189YW0VEYCUWHTRL7CGPJWP72FPRMLA06RZ0CHUTWA620QWYRJAYQKJ3G05",
+		"size": 4091921,
 		"unkernel": "0.2.0-261127-3b71fa5",
 		"title": "frozen mid-command",
 		"distro": "alpine",
 		"memory": 256
 	},
 	"shuttle": {
-		"file": "shuttle-a8ea50d9f1000473.pod",
-		"key": "AGE-SECRET-KEY-1CGGMSJWSYZ7P0L9RMCZQXYA6N4PV5CRGKG6VRYPMUYZ97T93CXUQ3J36VN",
-		"size": 4093059,
+		"file": "shuttle-bbfdc6eaf3224ee9.pod",
+		"key": "AGE-SECRET-KEY-1H4A0UN5JUG72NX55VLGJTTZ5N94MNWY02W23ESUNHAS2PNJ48RAQR3328Y",
+		"size": 4092541,
 		"unkernel": "0.2.0-261127-3b71fa5",
 		"title": "a machine to move",
 		"distro": "alpine",
 		"memory": 256
 	},
 	"blackbox": {
-		"file": "blackbox-f9ee1f81cc8e7f32.pod",
-		"key": "AGE-SECRET-KEY-1FSZ63FEC79WA5JTRN76CHW0C0J32T85GXLA7RT5PFP4RGJRJ6L8QSR8JPH",
-		"size": 4190406,
+		"file": "blackbox-1ec9d658ae53c1ac.pod",
+		"key": "AGE-SECRET-KEY-1V0VVA0M950XRM9JD2E9C6VSR0WN6VFW6UEKK52JUXNRJR0TQSCKQYUCZ48",
+		"size": 4169693,
 		"unkernel": "0.2.0-261127-3b71fa5",
 		"title": "bug: checkout total",
 		"distro": "alpine",
 		"memory": 256
 	},
 	"preflight": {
-		"file": "preflight-0f20bab6078269c8.pod",
-		"key": "AGE-SECRET-KEY-1C574CF95A78Y96KVGVJEDJ55YDQMSX4MUQ73PV84MGA780XNV2YQXV7XX2",
-		"size": 4201013,
+		"file": "preflight-d24386a8b8c5c21f.pod",
+		"key": "AGE-SECRET-KEY-1VKVRPKXZVL33DYDC5UN3WA6WGX20TH8WKJT34TU9K0S037N4V7MQY20EDN",
+		"size": 4291960,
 		"unkernel": "0.2.0-261127-3b71fa5",
 		"title": "starboard, pull request #12",
 		"distro": "alpine",
