@@ -164,11 +164,32 @@ function bytes(n: number, seed = 7): Uint8Array<ArrayBuffer> {
 }
 
 describe("anonymous pods", () => {
-	test("need Turnstile", async () => {
-		expect((await create(100, {})).status).toBe(401);
-		expect((await create(100, { "cf-turnstile-response": "bad" })).status).toBe(
-			401,
-		);
+	test("allow 5 a day without the human check, then ask for it, then explain the limit", async () => {
+		let ip = { "cf-connecting-ip": "198.51.100.77" };
+		for (let i = 0; i < 5; i++)
+			expect((await create(100, ip)).status).toBe(201);
+		let ask = await create(100, ip);
+		expect(ask.status).toBe(428);
+		expect(await ask.json()).toMatchObject({ code: "check" });
+		let bad = await create(100, { ...ip, "cf-turnstile-response": "bad" });
+		expect(bad.status).toBe(401);
+		expect(await bad.json()).toMatchObject({ code: "check" });
+
+		let checked = { ...ip, "cf-turnstile-response": "ok" };
+		for (let i = 0; i < 5; i++)
+			expect((await create(100, checked)).status).toBe(201);
+		let over = await create(100, checked);
+		expect(over.status).toBe(429);
+		expect(await over.json()).toMatchObject({
+			code: "limit",
+			what: "uploads",
+			limit: 5,
+			signIn: true,
+			resets: expect.stringMatching(/T00:00:00\.000Z$/),
+		});
+		let big = await create(30 * 1024 * 1024, checked);
+		expect(big.status).toBe(413);
+		expect(await big.json()).toMatchObject({ code: "size", signIn: true });
 	});
 
 	test("upload, then anyone with the id downloads, also by range", async () => {

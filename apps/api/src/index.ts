@@ -81,7 +81,7 @@ async function route(
 	} catch (err) {
 		if (err instanceof http.HttpError)
 			return {
-				response: http.json({ error: err.message }, err.status),
+				response: http.json({ error: err.message, ...err.extra }, err.status),
 				credentials,
 			};
 		console.error(err);

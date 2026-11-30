@@ -1,6 +1,7 @@
 import * as auth from "./auth";
 import * as http from "./http";
-import { LIMITS, take } from "./limits";
+import * as limits from "./limits";
+import { FREE, LIMITS, take } from "./limits";
 
 import type { Env } from "./env";
 
@@ -18,15 +19,21 @@ export async function create(request: Request, env: Env): Promise<Response> {
 	let body = await http.body(request);
 	if (typeof body.id !== "string" || !ID.test(body.id))
 		http.fail(400, "id must be the hex SHA-256 of the room proof");
-	let limits = LIMITS[who.plan];
-	let key = who.kind === "anon" ? `rooms:ip:${who.ip}` : `rooms:${who.owner}`;
+	let free = who.kind === "anon" && !who.checked;
+	let count = free ? FREE.rooms : LIMITS[who.plan].roomsPerDay;
+	let key = free
+		? `rooms:free:${who.kind === "anon" ? who.ip : ""}`
+		: who.kind === "anon"
+			? `rooms:ip:${who.ip}`
+			: `rooms:${who.owner}`;
 	let full = await take(
 		env.DB,
-		[{ key, count: limits.roomsPerDay, bytes: Number.MAX_SAFE_INTEGER }],
+		[{ key, count, bytes: Number.MAX_SAFE_INTEGER }],
 		0,
 	);
-	if (full) http.fail(429, "Daily room limit reached");
-	await env.ROOMS.getByName(body.id).open(body.id);
+	if (full && free) limits.check("rooms");
+	if (full) limits.exceeded("rooms", count, who.plan);
+	await env.ROOMS.getByName(body.id).open(body.id, free ? "free" : "full");
 	return http.json(
 		{
 			id: body.id,

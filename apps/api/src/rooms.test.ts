@@ -58,14 +58,14 @@ async function proof(secret: string): Promise<string> {
 async function open(
 	secret: string,
 	headers: Record<string, string> = { authorization: `Bearer ${access}` },
-): Promise<{ status: number; id: string }> {
+): Promise<{ status: number; id: string; json(): Promise<unknown> }> {
 	let id = await sha(await proof(secret));
 	let res = await w.fetch("/api/rooms", {
 		method: "POST",
 		body: JSON.stringify({ id }),
 		headers: { "content-type": "application/json", ...headers },
 	});
-	return { status: res.status, id };
+	return { status: res.status, id, json: () => res.json() };
 }
 
 type Socket = {
@@ -73,6 +73,8 @@ type Socket = {
 	next(t?: string): Promise<Record<string, unknown>>;
 	binary(): Promise<Uint8Array>;
 	closed: Promise<number>;
+	/** Why the room closed this socket. */
+	reason(): string;
 	close(): void;
 };
 
@@ -90,7 +92,11 @@ async function connect(id: string): Promise<Socket> {
 		if (typeof e.data === "string") inbox.push(JSON.parse(e.data));
 		else bins.push(new Uint8Array(e.data as ArrayBuffer));
 	});
-	ws.addEventListener("close", (e: { code: number }) => resolve(e.code));
+	let reason = "";
+	ws.addEventListener("close", (e: { code: number; reason: string }) => {
+		reason = e.reason;
+		resolve(e.code);
+	});
 	let wait = async <T>(pick: () => T | undefined): Promise<T> => {
 		for (let i = 0; i < 200; i++) {
 			let got = pick();
@@ -108,6 +114,7 @@ async function connect(id: string): Promise<Socket> {
 			}),
 		binary: () => wait(() => bins.shift()),
 		closed,
+		reason: () => reason,
 		close: () => ws.close(1000, "bye"),
 	};
 }
@@ -222,7 +229,44 @@ describe("rooms", () => {
 		expect(await alice.next("host")).toEqual({ t: "host", id: null });
 	});
 
+	test("a free room says its limits, and turns a fifth person away with why", async () => {
+		let secret = "free room secret";
+		let { status, id } = await open(secret, {
+			"cf-connecting-ip": "192.0.2.40",
+		});
+		expect(status).toBe(201);
+		let first = await connect(id);
+		first.send(
+			JSON.stringify({ t: "join", proof: await proof(secret), name: "a" }),
+		);
+		let welcome = await first.next("welcome");
+		let closes = Date.parse(
+			String((welcome.limits as { closes: string }).closes),
+		);
+		expect(welcome.limits).toMatchObject({ peers: 4 });
+		expect(closes - Date.now()).toBeGreaterThan(3500_000);
+		expect(closes - Date.now()).toBeLessThanOrEqual(3600_000);
+		for (let name of ["b", "c", "d"]) {
+			let s = await connect(id);
+			s.send(JSON.stringify({ t: "join", proof: await proof(secret), name }));
+			await s.next("welcome");
+		}
+		let fifth = await connect(id);
+		fifth.send(
+			JSON.stringify({ t: "join", proof: await proof(secret), name: "e" }),
+		);
+		expect(await fifth.closed).toBe(4029);
+		expect(fifth.reason()).toContain("free rooms hold 4 people");
+	});
+
 	test("limit anonymous rooms and refuse ci", async () => {
+		let free = { "cf-connecting-ip": "192.0.2.9" };
+		for (let i = 0; i < 10; i++)
+			expect((await open(`free ${i}`, free)).status).toBe(201);
+		let ask = await open("free 11", free);
+		expect(ask.status).toBe(428);
+		expect(await ask.json()).toMatchObject({ code: "check" });
+
 		for (let i = 0; i < 5; i++)
 			expect(
 				(
@@ -240,6 +284,5 @@ describe("rooms", () => {
 				})
 			).status,
 		).toBe(429);
-		expect((await open("anon 7", {})).status).toBe(401);
 	});
 });

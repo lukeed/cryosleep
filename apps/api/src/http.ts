@@ -4,6 +4,11 @@ export class HttpError extends Error {
 	constructor(
 		readonly status: number,
 		message: string,
+		/**
+		 * More for clients to act on, sent beside `error`: a `code` and its
+		 * details.
+		 */
+		readonly extra: Record<string, unknown> = {},
 	) {
 		super(message);
 	}
@@ -30,8 +35,12 @@ export function json(
  * @example
  * 	http.fail(404, "No such pod");
  */
-export function fail(status: number, message: string): never {
-	throw new HttpError(status, message);
+export function fail(
+	status: number,
+	message: string,
+	extra?: Record<string, unknown>,
+): never {
+	throw new HttpError(status, message, extra);
 }
 
 /**

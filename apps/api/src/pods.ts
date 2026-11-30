@@ -1,6 +1,16 @@
 import * as auth from "./auth";
 import * as http from "./http";
-import { ANON_BUDGET, CI_BUDGET, LIMITS, OWNER_BUDGET, take } from "./limits";
+import {
+	ANON_BUDGET,
+	CI_BUDGET,
+	check,
+	exceeded,
+	FREE,
+	LIMITS,
+	OWNER_BUDGET,
+	resets,
+	take,
+} from "./limits";
 
 import type { Principal } from "./auth";
 import type { Env } from "./env";
@@ -113,6 +123,11 @@ function quotas(who: Principal): Quota[] {
 			{ key: who.owner, ...own },
 		];
 	if (who.kind !== "anon") return [{ key: who.owner, ...own }];
+	if (!who.checked)
+		return [
+			{ key: "anon", ...ANON_BUDGET },
+			{ key: `free:ip:${who.ip}`, count: FREE.pods, bytes: limits.bytesPerDay },
+		];
 	let list = [
 		{ key: "anon", ...ANON_BUDGET },
 		{ key: `ip:${who.ip}`, ...own },
@@ -169,19 +184,23 @@ export async function create(request: Request, env: Env): Promise<Response> {
 	if (size > limits.podBytes)
 		http.fail(
 			413,
-			`Pods on the ${who.plan} plan are at most ${limits.podBytes} bytes`,
+			who.plan === "anon"
+				? `This machine is ${Math.ceil(size / 1024 ** 2)} MB; links made without signing in hold up to ${limits.podBytes / 1024 ** 2} MB. Sign in for ${LIMITS.free.podBytes / 1024 ** 2} MB.`
+				: `This machine is ${Math.ceil(size / 1024 ** 2)} MB; links hold up to ${limits.podBytes / 1024 ** 2} MB.`,
+			{ code: "size", limit: limits.podBytes, signIn: who.plan === "anon" },
 		);
 	let description = toPublic(body.public);
 	if (!description)
 		http.fail(400, "public must be the pod's public description");
 	let full = await take(env.DB, quotas(who), size);
-	if (full)
+	if (full === "anon")
 		http.fail(
 			429,
-			full === "anon"
-				? "Anonymous uploads are paused for today; sign in to share"
-				: "Daily pod limit reached",
+			"Uploads without signing in are paused for today. Sign in to share.",
+			{ code: "limit", what: "uploads", resets: resets(), signIn: true },
 		);
+	if (full && who.kind === "anon" && !who.checked) check("uploads");
+	if (full) exceeded("uploads", limits.podsPerDay, who.plan);
 
 	let now = Date.now();
 	let row: Row = {

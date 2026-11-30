@@ -4,12 +4,38 @@ import * as auth from "./auth";
 
 import type { Env } from "./env";
 
-const MAX_PEERS = 16;
 const MAX_SOCKETS = 32;
 const MAX_SIGNAL = 16 * 1024;
 const FLUSH_BYTES = 1024 * 1024;
-const RELAY_BYTES_PER_DAY = 2 * 1024 ** 3;
 const IDLE = 24 * 3600 * 1000;
+
+/**
+ * How big a room may get: "free" rooms need no sign-in or human check, so they
+ * are small and short.
+ */
+export type Size = "full" | "free";
+
+/** What a room of each size allows. */
+export const SIZES: Record<
+	Size,
+	{ peers: number; relayPerDay: number; lasts: number | undefined }
+> = {
+	full: { peers: 16, relayPerDay: 2 * 1024 ** 3, lasts: undefined },
+	free: { peers: 4, relayPerDay: 64 * 1024 ** 2, lasts: 3600_000 },
+};
+
+/** What peers read when a limit stops something, and why. */
+export const NOTICES = {
+	full: (peers: number) =>
+		`This room is full: free rooms hold ${peers} people. Sign in to open rooms for 16.`,
+	relay: (mb: number) =>
+		`This room used its ${mb} MB of relayed traffic for today. People who can't connect directly to the host stop getting updates; sign in for rooms with 2 GB.`,
+	closed:
+		"This free room closed after an hour. Sign in to open rooms that stay open while you use them.",
+};
+
+/** The WebSocket close code for a free room that reached its hour. */
+export const EXPIRED = 4010;
 const PEER = /^[a-z0-9]{8}$/;
 
 type Peer = {
@@ -59,6 +85,10 @@ type Ice = { servers: unknown; until: number };
 
 export class Room extends DurableObject<Env> {
 	#ice: Ice | undefined;
+	#size: Size = "full";
+	/** When a free room closes, in ms since the epoch. */
+	#ends: number | undefined;
+	#warned = false;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -66,15 +96,20 @@ export class Room extends DurableObject<Env> {
 			ctx.storage.sql.exec(
 				"CREATE TABLE IF NOT EXISTS relay (day TEXT PRIMARY KEY, bytes INTEGER NOT NULL)",
 			);
+			this.#size = (await ctx.storage.get<Size>("size")) ?? "full";
+			this.#ends = await ctx.storage.get<number>("ends");
 		});
 	}
 
 	/** Opens the room for joins. Called once by POST /api/rooms. */
-	async open(id: string): Promise<void> {
+	async open(id: string, size: Size = "full"): Promise<void> {
 		let existing = await this.ctx.storage.get<string>("id");
 		if (existing && existing !== id) throw new Error("room id mismatch");
-		await this.ctx.storage.put("id", id);
-		await this.ctx.storage.setAlarm(Date.now() + IDLE);
+		let lasts = SIZES[size].lasts;
+		this.#size = size;
+		this.#ends = lasts === undefined ? undefined : Date.now() + lasts;
+		await this.ctx.storage.put({ id, size, ends: this.#ends });
+		await this.ctx.storage.setAlarm(this.#ends ?? Date.now() + IDLE);
 	}
 
 	override async fetch(request: Request): Promise<Response> {
@@ -164,7 +199,18 @@ export class Room extends DurableObject<Env> {
 			this.#relay = { day, bytes: row?.bytes ?? 0, saved: row?.bytes ?? 0 };
 		}
 		let relay = this.#relay;
-		if (relay.bytes + bytes > RELAY_BYTES_PER_DAY) return false;
+		let cap = SIZES[this.#size].relayPerDay;
+		if (relay.bytes + bytes > cap) {
+			if (!this.#warned) {
+				this.#warned = true;
+				this.#broadcast({
+					t: "notice",
+					code: "relay",
+					message: NOTICES.relay(Math.round(cap / 1024 ** 2)),
+				});
+			}
+			return false;
+		}
 		relay.bytes += bytes;
 		if (relay.bytes - relay.saved >= FLUSH_BYTES) {
 			this.ctx.storage.sql.exec(
@@ -186,22 +232,30 @@ export class Room extends DurableObject<Env> {
 			(await auth.sha256(proof)) !== id
 		)
 			return ws.close(4003, "wrong room proof");
-		if (this.#joined().length >= MAX_PEERS)
-			return ws.close(4029, "room is full");
+		let peers = SIZES[this.#size].peers;
+		if (this.#joined().length >= peers)
+			return ws.close(4029, NOTICES.full(peers));
 		let name =
 			typeof message.name === "string" ? message.name.slice(0, 40) : "guest";
 		let runs = message.runs !== false;
 		let joined: Peer = { ...peer, name, runs, joined: true };
 		this.#set(ws, joined);
-		let peers = this.#joined()
+		let others = this.#joined()
 			.filter(([other]) => other !== ws)
 			.map(([, p]) => ({ id: p.id, name: p.name, host: p.host, runs: p.runs }));
 		this.#send(ws, {
 			t: "welcome",
 			you: joined.id,
-			peers,
+			peers: others,
 			host: this.#host(),
 			ice: await this.#turn(),
+			limits: {
+				peers,
+				closes:
+					this.#ends === undefined
+						? undefined
+						: new Date(this.#ends).toISOString(),
+			},
 		});
 		this.#broadcast(
 			{ t: "peer", peer: { id: joined.id, name, host: false, runs } },
@@ -271,6 +325,15 @@ export class Room extends DurableObject<Env> {
 	}
 
 	override async alarm(): Promise<void> {
+		if (this.#ends !== undefined && Date.now() >= this.#ends) {
+			for (let ws of this.ctx.getWebSockets()) {
+				try {
+					ws.close(EXPIRED, NOTICES.closed);
+				} catch {}
+			}
+			await this.ctx.storage.deleteAll();
+			return;
+		}
 		if (this.ctx.getWebSockets().length > 0) {
 			await this.ctx.storage.setAlarm(Date.now() + IDLE);
 			return;

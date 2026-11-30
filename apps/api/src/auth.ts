@@ -36,6 +36,8 @@ export type Principal =
 			ja4: string | undefined;
 			plan: "anon";
 			owner: string;
+			/** Whether the caller passed the human check (Turnstile). */
+			checked: boolean;
 	  };
 
 /** What signing and checking tokens needs, so other workers can share it. */
@@ -160,7 +162,8 @@ export async function principal(
 }
 
 /**
- * An anonymous caller who passed Turnstile, or a 401.
+ * An anonymous caller: `checked` when it sent a Turnstile response, which must
+ * pass. Without one, it may use only the free allowance.
  *
  * @example
  * 	let who = await auth.anonymous(request, env);
@@ -170,8 +173,17 @@ export async function anonymous(
 	env: Env,
 ): Promise<Principal> {
 	let token = request.headers.get("cf-turnstile-response");
-	if (!token) http.fail(401, "Sign in, or pass the Turnstile check");
 	let ip = network(request.headers.get("cf-connecting-ip") ?? "unknown");
+	let cf = (request as Request & { cf?: { botManagement?: { ja4?: string } } })
+		.cf;
+	let visitor = {
+		kind: "anon",
+		ip,
+		ja4: cf?.botManagement?.ja4,
+		plan: "anon",
+		owner: `ip:${ip}`,
+	} as const;
+	if (!token) return { ...visitor, checked: false };
 	let form = new FormData();
 	form.set("secret", env.TURNSTILE_SECRET);
 	form.set("response", token);
@@ -186,16 +198,9 @@ export async function anonymous(
 		result !== null &&
 		"success" in result &&
 		result.success === true;
-	if (!ok) http.fail(401, "The Turnstile check failed");
-	let cf = (request as Request & { cf?: { botManagement?: { ja4?: string } } })
-		.cf;
-	return {
-		kind: "anon",
-		ip,
-		ja4: cf?.botManagement?.ja4,
-		plan: "anon",
-		owner: `ip:${ip}`,
-	};
+	if (!ok)
+		http.fail(401, "The human check failed. Try it again.", { code: "check" });
+	return { ...visitor, checked: true };
 }
 
 /**

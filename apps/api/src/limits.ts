@@ -1,3 +1,5 @@
+import * as http from "./http";
+
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 const DAY = 86_400_000;
@@ -41,6 +43,49 @@ export const LIMITS: Record<Plan, Limits> = {
 		tcpPerDay: 0,
 	},
 };
+
+/**
+ * What a visitor may do each day with no sign-in and no human check, per
+ * address. Past it they pass the check, then the anon plan's limits apply.
+ */
+export const FREE = { rooms: 10, pods: 5 };
+
+/** When the daily quotas reset: the next midnight UTC. */
+export function resets(now = Date.now()): string {
+	let next = new Date(now);
+	next.setUTCHours(24, 0, 0, 0);
+	return next.toISOString();
+}
+
+/**
+ * A 428 that asks the caller to pass the human check: the free allowance is
+ * used up.
+ */
+export function check(what: string): never {
+	http.fail(
+		428,
+		`Today's free ${what} are used up. Pass a quick human check for more.`,
+		{ code: "check" },
+	);
+}
+
+/**
+ * A 429 for a daily limit, with what clients need to explain it: the limit,
+ * when it resets, and whether signing in raises it.
+ */
+export function exceeded(what: string, limit: number, plan: Plan): never {
+	let more =
+		plan === "anon"
+			? LIMITS.free[what === "rooms" ? "roomsPerDay" : "podsPerDay"]
+			: 0;
+	http.fail(
+		429,
+		more
+			? `You reached today's limit of ${limit} ${what}. Sign in for ${more} a day.`
+			: `You reached today's limit of ${limit} ${what}.`,
+		{ code: "limit", what, limit, resets: resets(), signIn: more > 0 },
+	);
+}
 
 /** Every anonymous upload together, per day: a circuit breaker for abuse. */
 export const ANON_BUDGET = { count: 2000, bytes: 10 * GB };
