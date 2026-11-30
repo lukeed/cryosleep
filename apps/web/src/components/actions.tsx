@@ -14,6 +14,14 @@ import {
 import { Button } from "@ui-sdk/solid/button";
 import { Input } from "@ui-sdk/solid/input";
 import {
+	Menu,
+	MenuContent,
+	MenuGroup,
+	MenuGroupLabel,
+	MenuItem,
+	MenuTrigger,
+} from "@ui-sdk/solid/menu";
+import {
 	Popover,
 	PopoverContent,
 	PopoverDescription,
@@ -181,21 +189,16 @@ export function Actions(props: {
 		let r = props.hosted.room;
 		r.watch(() => setPeers(r.peers()));
 	}
-	let takers = () => peers().filter((p) => p.runs);
 	let handover = () => {
 		let f = handing();
 		return f.stage === "working" ? f : undefined;
-	};
-	let refused = () => {
-		let f = handing();
-		return f.stage === "failed" ? f : undefined;
 	};
 	let [sharing, setSharing] = createSignal(false);
 	let check!: HTMLDivElement;
 
 	let transit = () => {
 		let f = moving();
-		return f.stage === "working" ? f : undefined;
+		return f.stage === "working" ? f : handover();
 	};
 
 	let keep =
@@ -287,23 +290,21 @@ export function Actions(props: {
 		let r = room();
 		if (!r || !hosting) return;
 		try {
-			setHanding({ stage: "working", label: "Handing over", progress: null });
+			setHanding({ stage: "working", label: "Transferring", progress: null });
 			let data = await bridge.handoff(r, hosting, to.id, {
 				distro: machine.distro(),
 				progress: (sent, total) =>
 					setHanding({
 						stage: "working",
-						label: "Handing over",
+						label: "Transferring",
 						progress: percent(sent, total),
 					}),
 			});
 			setHanding(IDLE);
 			props.onHandedOff({ room: r, data, to: to.name });
 		} catch (err) {
-			setHanding({
-				stage: "failed",
-				message: `${message(err)} The machine stayed here.`,
-			});
+			setHanding(IDLE);
+			toast("The machine stayed here", { description: message(err) });
 		}
 	};
 
@@ -325,7 +326,7 @@ export function Actions(props: {
 						Share
 					</ToolbarButton>
 					<PopoverContent class="sheet panel" align="end" collisionPadding={16}>
-						<PopoverTitle class="sheet-title">Share a frozen copy</PopoverTitle>
+						<PopoverTitle class="sheet-title">Share a copy</PopoverTitle>
 						<PopoverDescription class="sheet-body">
 							{(() => {
 								let f = share();
@@ -337,7 +338,7 @@ export function Actions(props: {
 						<Slot
 							flow={share()}
 							name="Share link"
-							action="Freeze a copy"
+							action="Create link"
 							confirm="Uploads an encrypted copy of this machine and makes a link anyone can open"
 							onAction={freeze}
 						/>
@@ -348,60 +349,68 @@ export function Actions(props: {
 						class="button ghost"
 						render={(p) => <PopoverTrigger {...p} />}
 					>
-						{room() ? "Crew" : "Invite"}
+						Invite
 					</ToolbarButton>
 					<PopoverContent class="sheet panel" align="end" collisionPadding={16}>
-						<PopoverTitle class="sheet-title">Invite crew</PopoverTitle>
+						<PopoverTitle class="sheet-title">Invite people</PopoverTitle>
 						<PopoverDescription class="sheet-body">
 							Anyone with the link can use this machine's terminals while this
 							tab is open.
 						</PopoverDescription>
 						<Slot
 							flow={invite()}
-							name="Crew link"
-							action="Open a crew room"
+							name="Invite link"
+							action="Create invite link"
 							confirm="Lets anyone with the link use this machine's terminals"
 							onAction={crew}
 						/>
-						<Show when={room()}>
-							<div class="handoff">
-								<span class="label">Hand the machine over</span>
-								<Switch>
-									<Match when={handover()}>
-										{(f) => (
-											<Working label={f().label} progress={f().progress} />
-										)}
-									</Match>
-									<Match when={takers().length}>
-										<div class="row start">
-											<For each={takers()}>
-												{(p) => (
-													<Button
-														class="button ghost"
-														data-agent-confirm={`Gives this machine to ${p.name}; it stops running here once they have it`}
-														onClick={() => void handoff(p)}
-													>
-														Hand to {p.name}
-													</Button>
-												)}
-											</For>
-										</div>
-									</Match>
-									<Match when={true}>
-										<p class="hint">
-											{peers().length
-												? "No one aboard can take it: their browsers can't run a machine."
-												: "No one aboard yet."}
-										</p>
-									</Match>
-								</Switch>
-								<Show when={refused()}>
-									{(f) => <p class="error">{f().message}</p>}
-								</Show>
-							</div>
-						</Show>
 					</PopoverContent>
 				</Popover>
+				<Show when={room() && peers().length && !handover()}>
+					<Menu
+						onAction={(id) => {
+							let to = peers().find((p) => p.id === String(id));
+							if (to) void handoff(to);
+						}}
+					>
+						<ToolbarButton
+							class="button ghost"
+							render={(p) => <MenuTrigger {...p} />}
+						>
+							Transfer
+						</ToolbarButton>
+						<MenuContent class="menu panel transfer" align="end">
+							<MenuGroup>
+								<MenuGroupLabel class="label menu-label">
+									Make host
+								</MenuGroupLabel>
+								<For each={peers()}>
+									{(p) => (
+										<MenuItem
+											class="menu-item"
+											value={p.id}
+											disabled={!p.runs}
+											data-agent-confirm={`Moves this machine to ${p.name}; it stops here once it runs there`}
+										>
+											<span
+												class="led"
+												data-state={p.runs ? "running" : undefined}
+											/>
+											{p.name}
+											<Show when={!p.runs}>
+												<span class="note">browser can't run it</span>
+											</Show>
+										</MenuItem>
+									)}
+								</For>
+							</MenuGroup>
+							<p class="menu-foot">
+								It stops here once it runs for them. If that fails, it stays
+								here.
+							</p>
+						</MenuContent>
+					</Menu>
+				</Show>
 				<AlertDialog
 					onOpenChange={(open, details) =>
 						!open && details.returnValue === "confirm" && void move()

@@ -1,4 +1,5 @@
 import { Button } from "@ui-sdk/solid/button";
+import { toast } from "@ui-sdk/solid/toast";
 import {
 	createSignal,
 	For,
@@ -40,7 +41,7 @@ const PACKAGES: Package[] = [
 		name: "pod",
 		install: "npm i @cryosleep/pod",
 		text: "A running machine as one encrypted file: memory, processes and terminals.",
-		demo: { href: "/d/pod", label: "Thaw a frozen machine" },
+		demo: { href: "/d/pod", label: "Restore a frozen machine" },
 	},
 	{
 		name: "blackbox",
@@ -89,8 +90,8 @@ const PACKAGES: Package[] = [
 
 const BEATS = [
 	{ icon: "frozen", verb: "Freeze", rest: "it mid-command." },
-	{ icon: "transit", verb: "Send", rest: "it as a link." },
-	{ icon: "running", verb: "Thaw", rest: "it on another device." },
+	{ icon: "transit", verb: "Export", rest: "it as a link." },
+	{ icon: "running", verb: "Resume", rest: "it on another device." },
 ];
 
 const POD = {
@@ -177,6 +178,11 @@ export function Landing() {
 	let capsule!: HTMLDivElement;
 	let [moved, setMoved] = createSignal<Kept | undefined>();
 	let [resuming, setResuming] = createSignal(false);
+	let [code, setCode] = createSignal(false);
+	let copy = async (link: string) => {
+		await navigator.clipboard.writeText(link);
+		toast("Link copied");
+	};
 	let [error, setError] = createSignal("");
 	let runs = support.machines();
 	let thaw = async () => {
@@ -212,6 +218,7 @@ export function Landing() {
 			let machine = await import("../lib/machine");
 			let next = await machine.reopen(kept, { network: !!auth.user() });
 			setMoved(undefined);
+			setCode(false);
 			setLive(next);
 			release = leave.hold();
 			setState("running");
@@ -288,20 +295,18 @@ export function Landing() {
 						</Show>
 						<div class="pod-card">
 							<Show
-								when={moved()}
+								when={code() && moved()}
 								fallback={
 									<img class="pod" src={`/brand/${POD[state()]}.svg`} alt="" />
 								}
 							>
 								{(kept) => (
-									<Qr text={kept().url} label="The moved machine's link" />
+									<Qr text={kept().url} label="Code to scan with a phone" />
 								)}
 							</Show>
-							<span class="label">
-								{moved()
-									? "scan it to thaw on your phone"
-									: "pod 01 · alpine 3.24 · 512 MiB"}
-							</span>
+							<Show when={!moved()}>
+								<span class="label">pod 01 · alpine 3.24 · 512 MiB</span>
+							</Show>
 							<span class="status">
 								<span
 									class="led"
@@ -313,27 +318,41 @@ export function Landing() {
 												: state()
 									}
 								/>
-								<strong>{state() === "moved" ? "in transit" : stage()}</strong>
+								<strong>{state() === "moved" ? "moved" : stage()}</strong>
 							</span>
 							<Switch>
 								<Match when={state() === "moved" && moved()}>
 									{(kept) => (
 										<>
-											<div class="row">
-												<a class="button primary" href={kept().url}>
-													Open where it landed
-												</a>
-												<Button
-													class="button ghost"
+											<a class="button primary" href={kept().url}>
+												Open link
+											</a>
+											<div class="cap-more">
+												<button
+													class="text-button"
+													type="button"
+													onClick={() => setCode(!code())}
+												>
+													{code() ? "Hide code" : "Show code"}
+												</button>
+												<span aria-hidden="true">·</span>
+												<button
+													class="text-button"
+													type="button"
+													onClick={() => void copy(kept().url)}
+												>
+													Copy link
+												</button>
+												<span aria-hidden="true">·</span>
+												<button
+													class="text-button"
+													type="button"
 													disabled={resuming()}
 													onClick={resume}
 												>
-													{resuming() ? "Resuming" : "Resume machine"}
-												</Button>
+													{resuming() ? "Starting" : "Run a copy here"}
+												</button>
 											</div>
-											<p class="hint">
-												Resume starts a second copy here: the link still opens.
-											</p>
 										</>
 									)}
 								</Match>

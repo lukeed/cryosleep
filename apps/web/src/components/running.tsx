@@ -35,9 +35,26 @@ function message(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
+/** The invite link of the room this tab handed its machine to. */
+function RoomLink(props: { crew: Crew }) {
+	return (
+		<Popover>
+			<PopoverTrigger class="button ghost">Invite</PopoverTrigger>
+			<PopoverContent class="sheet panel" align="end" collisionPadding={16}>
+				<PopoverTitle class="sheet-title">Invite people</PopoverTitle>
+				<PopoverDescription class="sheet-body">
+					Anyone with the link can use {props.crew.to}'s terminals while{" "}
+					{props.crew.to} has the machine.
+				</PopoverDescription>
+				<CopyLink link={props.crew.room.link} name="Invite link" />
+			</PopoverContent>
+		</Popover>
+	);
+}
+
 /**
- * The Crew popover of a tab that handed its machine over: the room's link, and
- * its own copy to resume.
+ * Under the terminal after a transfer: who has the machine, and a way to run
+ * this tab's own copy.
  */
 function Handed(props: { crew: Crew; onResume: () => Promise<void> }) {
 	let [busy, setBusy] = createSignal(false);
@@ -47,30 +64,20 @@ function Handed(props: { crew: Crew; onResume: () => Promise<void> }) {
 			await props.onResume();
 		} catch (err) {
 			setBusy(false);
-			toast("The machine did not resume", { description: message(err) });
+			toast("The copy did not start", { description: message(err) });
 		}
 	};
 	return (
-		<Popover>
-			<PopoverTrigger class="button ghost">Crew</PopoverTrigger>
-			<PopoverContent class="sheet panel" align="end" collisionPadding={16}>
-				<PopoverTitle class="sheet-title">Crew room</PopoverTitle>
-				<PopoverDescription class="sheet-body">
-					{props.crew.to} has the machine now. You see its terminals while this
-					tab is open.
-				</PopoverDescription>
-				<CopyLink link={props.crew.room.link} name="Crew link" />
-				<div class="resume">
-					<Button class="button ghost" disabled={busy()} onClick={resume}>
-						{busy() ? "Resuming" : "Resume machine"}
-					</Button>
-					<p class="hint">
-						Starts your own copy here, as it was when you handed it over. It
-						leaves the room; the crew keeps theirs.
-					</p>
-				</div>
-			</PopoverContent>
-		</Popover>
+		<div class="handed" role="status">
+			<span class="led" data-state="thawing" />
+			<p>
+				<strong>{props.crew.to} has the machine.</strong> You see its terminals.
+				Your copy, as it was when you transferred it, can still run here.
+			</p>
+			<Button class="button primary" disabled={busy()} onClick={resume}>
+				{busy() ? "Starting" : "Run a copy here"}
+			</Button>
+		</div>
 	);
 }
 
@@ -159,10 +166,11 @@ export function Running(props: {
 								status={
 									<span class="status">
 										<span class="led" data-state="running" />
-										<strong>crew</strong> · {c().to} hosts
+										<strong>{c().to}</strong> hosts
 									</span>
 								}
-								actions={<Handed crew={c()} onResume={resumeOwn} />}
+								actions={<RoomLink crew={c()} />}
+								below={<Handed crew={c()} onResume={resumeOwn} />}
 							/>
 						)}
 					</Show>

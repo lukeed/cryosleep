@@ -10,8 +10,8 @@ function message(err: unknown): string {
 }
 
 /**
- * Where a moved machine landed: a code to scan with a phone, its link, and a
- * way to resume it here too.
+ * Where a moved machine went: its link, a code to scan, and a way to run a copy
+ * here too.
  */
 export function Moved(props: { link: string; onResume: () => Promise<void> }) {
 	let [busy, setBusy] = createSignal(false);
@@ -21,31 +21,32 @@ export function Moved(props: { link: string; onResume: () => Promise<void> }) {
 			await props.onResume();
 		} catch (err) {
 			setBusy(false);
-			toast("The machine did not resume", { description: message(err) });
+			toast("The copy did not start", { description: message(err) });
 		}
 	};
 	return (
-		<section class="moved panel" aria-label="The machine moved">
-			<Qr text={props.link} label="Code to scan with a phone" />
-			<div class="moved-text">
-				<span class="label">in transit</span>
-				<h2>It stopped here, mid-command</h2>
-				<p>
-					Scan the code with your phone, or open the link on another computer.
-					It carries on there from where it stopped.
-				</p>
+		<section class="go panel" aria-label="The machine moved">
+			<div class="go-main">
+				<span class="label">moved</span>
+				<h2>It left this tab, mid&#8209;command</h2>
+				<p>It carries on wherever you open this link, from where it stopped.</p>
 				<CopyLink link={props.link} name="Moved machine link" bare />
-				<div class="row start">
-					<a class="button primary" href={props.link}>
-						Open where it landed
-					</a>
-					<Button class="button ghost" disabled={busy()} onClick={resume}>
-						{busy() ? "Resuming" : "Resume machine"}
-					</Button>
-				</div>
-				<p class="hint">
-					Resume starts a second copy here: the link still opens.
+				<a class="button primary" href={props.link}>
+					Open link
+				</a>
+			</div>
+			<div class="go-code">
+				<Qr text={props.link} label="Code to scan with a phone" />
+				<span class="label">or scan it with your phone</span>
+			</div>
+			<div class="go-keep">
+				<p>
+					Want it here too? This starts a second copy in this tab; the link
+					still opens.
 				</p>
+				<Button class="button ghost" disabled={busy()} onClick={resume}>
+					{busy() ? "Starting" : "Run a copy here"}
+				</Button>
 			</div>
 		</section>
 	);

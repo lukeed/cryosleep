@@ -93,7 +93,7 @@ type Seat = ReturnType<typeof seat>;
 
 const STEPS = [
 	"Start the machine in seat 1, and type something in it.",
-	"Bring seat 2 aboard, or copy its link and open it in another tab or on your phone.",
+	"Join as seat 2, or copy its link and open it in another tab or on your phone.",
 	"Type in either seat and watch the other. Then hand the machine over: it moves, mid-command.",
 ];
 
@@ -231,7 +231,7 @@ export function Crew() {
 				data-agent-confirm={`Moves the machine to ${other(s).name}; it stops running in ${s.name}`}
 				onClick={() => void handoff(s, other(s))}
 			>
-				Hand over
+				Transfer
 			</Button>
 		</Show>
 	);
@@ -305,7 +305,7 @@ export function Crew() {
 											disabled={!ready()}
 											onClick={aboard}
 										>
-											Bring seat 2 aboard
+											Join as seat 2
 										</Button>
 										<Button
 											class="button ghost"
@@ -329,7 +329,7 @@ export function Crew() {
 										<Input
 											class="input"
 											readonly
-											aria-label="Crew link"
+											aria-label="Invite link"
 											value={r().link}
 											data-agent-secret
 											onFocus={(e) => e.currentTarget.select()}

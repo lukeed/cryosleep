@@ -165,7 +165,7 @@ export function Room() {
 											}
 										>
 											<Menu onAction={(id) => void handoff(String(id))}>
-												<MenuTrigger class="button ghost">Hand off</MenuTrigger>
+												<MenuTrigger class="button ghost">Transfer</MenuTrigger>
 												<MenuContent class="menu panel">
 													<For each={peers().filter((p) => p.runs)}>
 														{(p) => (
@@ -174,7 +174,7 @@ export function Room() {
 																value={p.id}
 																data-agent-confirm={`Gives this machine to ${p.name}; it stops running here`}
 															>
-																Hand to {p.name}
+																{p.name}
 															</MenuItem>
 														)}
 													</For>
@@ -231,7 +231,7 @@ export function Room() {
 							disabled={!secret || !!room()}
 							onClick={join}
 						>
-							Board
+							Join
 						</Button>
 					</section>
 				</main>

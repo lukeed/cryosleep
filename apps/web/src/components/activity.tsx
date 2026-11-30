@@ -64,11 +64,11 @@ export function NetStatus(props: {
 			class="status net-status"
 			type="button"
 			aria-expanded={props.open ? "true" : "false"}
-			title={
+			title={`${text().lead}${text().rest}: ${
 				props.open
-					? "Hide what this machine does"
-					: "Show what this machine does"
-			}
+					? "hide what this machine does"
+					: "show what this machine does"
+			}`}
 			onClick={() => props.onToggle()}
 		>
 			<span
@@ -84,7 +84,7 @@ export function NetStatus(props: {
 				}
 			/>
 			<span class="wide">{text().lead}</span>
-			{text().rest}
+			<span class="rest">{text().rest}</span>
 			<svg
 				class="chevron"
 				width="10"

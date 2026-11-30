@@ -28,7 +28,7 @@ export const PAGES: Record<string, Page> = {
 	pod: {
 		label: "pod · demo",
 		heading: "A machine frozen mid-command",
-		body: "A counter was running when this machine froze. Thaw it: the counter carries on from the same number, because memory, processes and terminals are all in the pod.",
+		body: "A counter was running when this machine froze. Restore it: the counter carries on from the same number, because memory, processes and terminals are all in the pod.",
 		steps: [
 			"The counter kept its number through the freeze.",
 			"Press Ctrl-C to stop it, then look around: ls, cat README, vi.",
@@ -38,7 +38,7 @@ export const PAGES: Record<string, Page> = {
 	blackbox: {
 		label: "blackbox · demo",
 		heading: "A bug, sent as a link",
-		body: "Someone hit a bug and froze the machine it happened on. Thaw it to see the failing test, the steps in the terminal, and the code. Then fix it.",
+		body: "Someone hit a bug and froze the machine it happened on. Restore it to see the failing test, the steps in the terminal, and the code. Then fix it.",
 		steps: [
 			"Read BUG.md, then open total.sh in vi.",
 			"Fix the bug, and run sh test.sh until it passes.",
@@ -58,7 +58,7 @@ export const PAGES: Record<string, Page> = {
 	preflight: {
 		label: "preflight · demo",
 		heading: "The machine a pull request got",
-		body: "preflight ran in CI for this pull request: it built the branch, started the site, and froze the machine. Thaw it to try the change instead of reading it.",
+		body: "preflight ran in CI for this pull request: it built the branch, started the site, and froze the machine. Restore it to try the change instead of reading it.",
 		steps: [
 			"The first tab runs the site's server; the second is a shell in the project.",
 			"Run wget -qO- localhost:8080 to see the page this branch builds.",

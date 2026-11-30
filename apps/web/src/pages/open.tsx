@@ -43,7 +43,7 @@ const HELP = {
 		"The Linux it runs. Its files come from this site; the pod holds only what changed.",
 	memory:
 		"The machine's RAM. This tab sets that much aside while the machine runs, and frees it when you close the tab.",
-	size: "What you download to thaw it: memory and changed files, compressed and encrypted.",
+	size: "What you download to restore it: memory and changed files, compressed and encrypted.",
 	frozen: "When its owner froze it.",
 	melts: "When the link stops working and the pod is deleted for good.",
 };
@@ -283,7 +283,7 @@ export function Open() {
 						<Show when={progress() !== undefined}>
 							<Progress class="progress" value={progress() ?? null}>
 								<ProgressLabel class="label">
-									{progress() === null ? "Thawing" : "Downloading"}
+									{progress() === null ? "Restoring" : "Downloading"}
 								</ProgressLabel>
 								<ProgressTrack class="progress-track">
 									<ProgressIndicator class="progress-fill" />
@@ -301,7 +301,7 @@ export function Open() {
 								}
 								onClick={thaw}
 							>
-								Thaw
+								Restore
 							</Button>
 							<a class="button ghost" href="/">
 								What is this?

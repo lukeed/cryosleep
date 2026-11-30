@@ -248,7 +248,7 @@ describe("web", () => {
 		await screen(a, /stored/);
 
 		await a.getByRole("button", { name: "Share" }).click();
-		await a.getByRole("button", { name: "Freeze a copy" }).click();
+		await a.getByRole("button", { name: "Create link" }).click();
 		let field = a.getByLabel("Share link");
 		await field.waitFor({ timeout: 120_000 });
 		let link = await field.inputValue();
@@ -259,7 +259,7 @@ describe("web", () => {
 		let b = await open(link);
 		await b.waitForSelector("dl");
 		expect(await b.locator("dl").innerText()).toContain("alpine");
-		await b.getByRole("button", { name: "Thaw", exact: true }).click();
+		await b.getByRole("button", { name: "Restore", exact: true }).click();
 		await b.waitForSelector(".xterm-rows", { timeout: 120_000 });
 		await screen(b, /⇒/);
 		await type(b, "echo fre''sh\n");
@@ -268,7 +268,7 @@ describe("web", () => {
 		await screen(b, /frozen-42[\s\S]*\/tmp/);
 		await b.getByRole("button", { name: "Share" }).click();
 		let sheet = await b
-			.getByRole("dialog", { name: "Share a frozen copy" })
+			.getByRole("dialog", { name: "Share a copy" })
 			.boundingBox();
 		expect(sheet?.height).toBeLessThan(260);
 		expect(errors).toEqual([]);
@@ -323,7 +323,7 @@ describe("web", () => {
 			return agent.act({
 				steps: [
 					{ ref: "Share", action: "press" },
-					{ ref: "Freeze a copy", action: "press" },
+					{ ref: "Create link", action: "press" },
 				],
 			});
 		});
@@ -375,7 +375,7 @@ describe("web", () => {
 			await a.getByRole("button", { name: "Try it now" }).click();
 			await screen(a, /⇒/);
 			await a.getByRole("button", { name: "Share" }).click();
-			await a.getByRole("button", { name: "Freeze a copy" }).click();
+			await a.getByRole("button", { name: "Create link" }).click();
 			let field = a.getByLabel("Share link");
 			await field.waitFor({ timeout: 120_000 });
 			let link = await field.inputValue();
@@ -384,7 +384,7 @@ describe("web", () => {
 			await b
 				.getByText("A machine always thaws with network disabled.")
 				.waitFor();
-			await b.getByRole("button", { name: "Thaw", exact: true }).click();
+			await b.getByRole("button", { name: "Restore", exact: true }).click();
 			await screen(b, /⇒/);
 			await ready(b);
 			let toggle = b.getByRole("switch", { name: "Network" });
@@ -439,7 +439,7 @@ describe("web", () => {
 		await page.getByRole("button", { name: "What memory means" }).click();
 		await page.getByText("This tab sets that much aside").waitFor();
 		await page.keyboard.press("Escape");
-		await page.getByRole("button", { name: "Thaw", exact: true }).click();
+		await page.getByRole("button", { name: "Restore", exact: true }).click();
 		await screen(page, /demo-42/);
 		await page.getByText("Read BUG.md, then open total.sh in vi.").waitFor();
 		await ready(page);
@@ -462,13 +462,13 @@ describe("web", () => {
 		await seen(one, /before-4/);
 
 		await two.getByRole("button", { name: "Copy its link" }).click();
-		let link = await two.getByLabel("Crew link").inputValue();
+		let link = await two.getByLabel("Invite link").inputValue();
 		expect(link).toMatch(new RegExp(`^${origin}/r#AGE-SECRET-KEY-1`));
 		let other = await open(link);
-		await other.getByRole("button", { name: "Board" }).click();
+		await other.getByRole("button", { name: "Join" }).click();
 		await screen(other, /before-4/);
 
-		await two.getByRole("button", { name: "Bring seat 2 aboard" }).click();
+		await two.getByRole("button", { name: "Join as seat 2" }).click();
 		await seen(two, /before-4/);
 		await typeIn(two, "echo from-seat-$((1+1))");
 		await one.getByText("seat 2 is typing").waitFor();
@@ -476,9 +476,9 @@ describe("web", () => {
 		await seen(one, /from-seat-2/);
 		await screen(other, /from-seat-2/);
 
-		await one.getByRole("button", { name: "Hand over" }).click();
+		await one.getByRole("button", { name: "Transfer" }).click();
 		await two
-			.getByRole("button", { name: "Hand over" })
+			.getByRole("button", { name: "Transfer" })
 			.waitFor({ timeout: 60_000 });
 		await seen(one, /⇒/);
 		await typeIn(one, "echo after-$((3*3))\n");
@@ -494,16 +494,16 @@ describe("web", () => {
 		await seen(one, /⇒/);
 		await typeIn(one, "echo kept-$((5*5))\n");
 		await seen(one, /kept-25/);
-		await two.getByRole("button", { name: "Bring seat 2 aboard" }).click();
+		await two.getByRole("button", { name: "Join as seat 2" }).click();
 		await seen(two, /kept-25/);
 
 		await page.evaluate(() => {
 			WebAssembly.compileStreaming = () =>
 				Promise.reject(new Error("out of memory"));
 		});
-		await one.getByRole("button", { name: "Hand over" }).click();
+		await one.getByRole("button", { name: "Transfer" }).click();
 		await page.getByText(/The hand-off failed/).waitFor({ timeout: 60_000 });
-		await one.getByRole("button", { name: "Hand over" }).waitFor();
+		await one.getByRole("button", { name: "Transfer" }).waitFor();
 		await seen(one, /kept-25/);
 		await typeIn(one, "echo still-$((6*7))\n");
 		await seen(one, /still-42/);
@@ -518,7 +518,7 @@ describe("web", () => {
 			route.fulfill({ body: Buffer.from(bytes) }),
 		);
 		await page.goto(`${origin}/d/shuttle`);
-		await page.getByRole("button", { name: "Thaw", exact: true }).click();
+		await page.getByRole("button", { name: "Restore", exact: true }).click();
 		await screen(page, /moving-25/);
 		await page.getByText("Press Move, then Stop and move.").waitFor();
 		await page.getByRole("button", { name: "Move" }).click();
@@ -527,18 +527,18 @@ describe("web", () => {
 		await qr.waitFor({ timeout: 120_000 });
 		expect(await qr.locator("svg").count()).toBe(1);
 		let link = await page
-			.getByRole("link", { name: "Open where it landed" })
+			.getByRole("link", { name: "Open link" })
 			.getAttribute("href");
 		expect(link).toMatch(
 			new RegExp(`^${origin}/b/[\\w-]{22}#AGE-SECRET-KEY-1`),
 		);
 
 		let b = await open(link!);
-		await b.getByRole("button", { name: "Thaw", exact: true }).click();
+		await b.getByRole("button", { name: "Restore", exact: true }).click();
 		await screen(b, /moving-25/);
 
-		await page.getByText("Resume starts a second copy here").waitFor();
-		await page.getByRole("button", { name: "Resume machine" }).click();
+		await page.getByText("This starts a second copy in this tab").waitFor();
+		await page.getByRole("button", { name: "Run a copy here" }).click();
 		await screen(page, /moving-25/);
 		await type(page, "\x03");
 		await ready(page);
@@ -556,8 +556,8 @@ describe("web", () => {
 		await type(host, "echo mine-$((4*4))\n");
 		await screen(host, /mine-16/);
 		await host.getByRole("button", { name: "Invite" }).click();
-		await host.getByRole("button", { name: "Open a crew room" }).click();
-		let link = await host.getByLabel("Crew link").inputValue();
+		await host.getByRole("button", { name: "Create invite link" }).click();
+		let link = await host.getByLabel("Invite link").inputValue();
 
 		let noJspi = await browser.newContext({
 			viewport: { width: 1280, height: 800 },
@@ -567,31 +567,32 @@ describe("web", () => {
 		});
 		let watcher = await noJspi.newPage();
 		await watcher.goto(link);
-		await watcher.getByRole("button", { name: "Board" }).click();
+		await watcher.getByRole("button", { name: "Join" }).click();
 		await screen(watcher, /mine-16/);
-		await host
-			.getByText(
-				"No one aboard can take it: their browsers can't run a machine.",
-			)
-			.waitFor();
+		await host.getByRole("button", { name: "Transfer" }).click();
+		let watcherItem = host.getByRole("menuitem", {
+			name: /browser can't run it/,
+		});
+		await watcherItem.waitFor();
+		expect(await watcherItem.getAttribute("aria-disabled")).toBe("true");
+		await host.keyboard.press("Escape");
 
 		let taker = await open(link);
 		await taker.getByLabel("Your name").fill("kane");
-		await taker.getByRole("button", { name: "Board" }).click();
+		await taker.getByRole("button", { name: "Join" }).click();
 		await screen(taker, /mine-16/);
-		await host.getByRole("button", { name: "Hand to kane" }).click();
-		await taker.getByRole("button", { name: "Hand off" }).waitFor({
+		await host.getByRole("button", { name: "Transfer" }).click();
+		await host.getByRole("menuitem", { name: "kane" }).click();
+		await taker.getByRole("button", { name: "Transfer" }).waitFor({
 			timeout: 60_000,
 		});
 		await screen(host, /mine-16/);
-		await host.getByText("kane hosts").waitFor();
+		await host.getByText("kane has the machine.").waitFor();
 		await ready(taker);
 		await type(taker, "echo theirs-$((7*7))\n");
 		await screen(host, /theirs-49/);
 
-		await host.getByRole("button", { name: "Crew" }).click();
-		await host.getByText("Starts your own copy here").waitFor();
-		await host.getByRole("button", { name: "Resume machine" }).click();
+		await host.getByRole("button", { name: "Run a copy here" }).click();
 		await host.getByRole("button", { name: "Invite" }).waitFor({
 			timeout: 60_000,
 		});
@@ -621,7 +622,7 @@ describe("web", () => {
 		await page.getByText("This browser can't run a machine.").waitFor();
 		expect(
 			await page
-				.getByRole("button", { name: "Thaw", exact: true })
+				.getByRole("button", { name: "Restore", exact: true })
 				.isDisabled(),
 		).toBe(true);
 		await context.close();
