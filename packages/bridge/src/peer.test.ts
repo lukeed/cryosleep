@@ -96,4 +96,54 @@ describe("peer", () => {
 		await new Promise((r) => setTimeout(r, 120));
 		expect(got).toEqual([1, 2, 3, 4, 5, 6]);
 	});
+
+	test("stays on the relay when the browser cannot negotiate a direct link", async () => {
+		let unhandled: unknown[] = [];
+		let track = (err: unknown) => void unhandled.push(err);
+		process.on("unhandledRejection", track);
+		let closed = 0;
+		let Broken = class extends EventTarget {
+			localDescription = null;
+			signalingState = "stable";
+			createDataChannel(): FakeChannel {
+				queueMicrotask(() =>
+					this.dispatchEvent(new Event("negotiationneeded")),
+				);
+				return new FakeChannel();
+			}
+			async setLocalDescription(): Promise<void> {
+				throw new Error("Fingerprint provided but no identity available.");
+			}
+			async setRemoteDescription(): Promise<void> {}
+			async addIceCandidate(): Promise<void> {}
+			close(): void {
+				closed++;
+			}
+		} as unknown as typeof RTCPeerConnection;
+		let got: number[] = [];
+		let b: peer.Peer | undefined;
+		let a = peer.connect(
+			{
+				you: "aaaaaaaa",
+				signal() {},
+				relay: (_, lane, data) => b!.relay(lane, data.slice()),
+				drain: async () => {},
+			},
+			"bbbbbbbb",
+			{ ice: [], RTCPeerConnection: Broken },
+		);
+		b = peer.connect(
+			{ you: "bbbbbbbb", signal() {}, relay() {}, drain: async () => {} },
+			"aaaaaaaa",
+			{ ice: [], relay: "always" },
+		);
+		(await b.channel("intercom")).receive((m) => got.push(m[0]!));
+		await new Promise((r) => setTimeout(r, 20));
+		(await a.channel("intercom")).send(new Uint8Array([7]));
+		await new Promise((r) => setTimeout(r, 20));
+		process.off("unhandledRejection", track);
+		expect(unhandled).toEqual([]);
+		expect(closed).toBe(1);
+		expect(got).toEqual([7]);
+	});
 });
