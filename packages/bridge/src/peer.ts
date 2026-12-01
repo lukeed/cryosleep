@@ -135,6 +135,11 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 	let makingOffer = false;
 	let ignoreOffer = false;
 	let { promise: closed, resolve: close } = Promise.withResolvers<void>();
+	/** Drops a direct link that failed to negotiate; lanes stay on the relay. */
+	let unlink = () => {
+		pc?.close();
+		pc = undefined;
+	};
 
 	if (relay !== "always") {
 		let Ctor = options.RTCPeerConnection ?? RTCPeerConnection;
@@ -145,6 +150,8 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 				makingOffer = true;
 				await conn.setLocalDescription();
 				wire.signal(id, { description: conn.localDescription });
+			} catch {
+				unlink();
 			} finally {
 				makingOffer = false;
 			}
@@ -242,10 +249,14 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 					(makingOffer || conn.signalingState !== "stable");
 				ignoreOffer = !polite && collision;
 				if (ignoreOffer) return;
-				await conn.setRemoteDescription(description);
-				if (description.type === "offer") {
-					await conn.setLocalDescription();
-					wire.signal(id, { description: conn.localDescription });
+				try {
+					await conn.setRemoteDescription(description);
+					if (description.type === "offer") {
+						await conn.setLocalDescription();
+						wire.signal(id, { description: conn.localDescription });
+					}
+				} catch {
+					unlink();
 				}
 			} else if ("candidate" in data && data.candidate) {
 				try {
@@ -259,7 +270,7 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 			lanes.get(lane)?.relayed(data.slice());
 		},
 		close() {
-			pc?.close();
+			unlink();
 			close();
 		},
 	};
