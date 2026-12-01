@@ -568,8 +568,9 @@ describe("web", () => {
 		await seen(two, /kept-25/);
 
 		await page.evaluate(() => {
-			WebAssembly.compileStreaming = () =>
-				Promise.reject(new Error("out of memory"));
+			Object.assign(WebAssembly, {
+				instantiate: () => Promise.reject(new Error("out of memory")),
+			});
 		});
 		await one.getByRole("button", { name: "Transfer" }).click();
 		await page.getByText(/The hand-off failed/).waitFor({ timeout: 60_000 });
@@ -835,6 +836,10 @@ describe("web", () => {
 		let shared = await blackbox.share(frozen, { api: w.base, web: origin });
 
 		let page = await open(shared.url);
+		let kernels: string[] = [];
+		page.on("request", (r) => {
+			if (/\/unkernel-[\w-]+\.wasm$/.test(r.url())) kernels.push(r.url());
+		});
 		await page.getByRole("button", { name: "Restore", exact: true }).click();
 		await page
 			.locator(".xterm-rows, .error")
@@ -844,6 +849,12 @@ describe("web", () => {
 		await ready(page);
 		await type(page, "cat /tmp/note\n");
 		await screen(page, /old-build-42/);
+		expect(kernels).toHaveLength(1);
+		let fetched = await (await fetch(kernels[0]!)).arrayBuffer();
+		let wanted = Bun.file(
+			require.resolve("unkernel-0.2.0-261127-3b71fa5/unkernel.wasm"),
+		);
+		expect(fetched.byteLength).toBe(wanted.size);
 		expect(errors).toEqual([]);
 	});
 

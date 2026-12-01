@@ -27,7 +27,8 @@ import * as auth from "../lib/auth";
 import * as demos from "../lib/demos";
 import * as support from "../lib/support";
 import * as leave from "../lib/leave";
-import { API, KERNEL } from "../lib/config";
+import { API } from "../lib/config";
+import * as engines from "../lib/engines";
 
 import type { Info as Details, Kept, Options } from "@cryosleep/blackbox";
 import type { Pod } from "@cryosleep/pod";
@@ -81,6 +82,8 @@ type Source = {
 	body: string;
 	/** The analytics `from` of a thaw. */
 	from: string;
+	/** The build its pod needs, when known before the pod downloads. */
+	engine(info: Details | undefined): engines.Engine | undefined;
 	load(progress: Options["progress"]): Promise<Pod>;
 };
 
@@ -91,6 +94,7 @@ function demo(d: demos.Demo & demos.Page, name: string): Source {
 		heading: d.heading,
 		body: d.body,
 		from: `demo:${name}`,
+		engine: () => engines.engine(d.unkernel),
 		load: (progress) => blackbox.load(`/demos/${d.file}`, d.key, { progress }),
 	};
 }
@@ -101,6 +105,7 @@ const LINK: Source = {
 	heading: "Someone sent you a machine",
 	body: "It restores in this tab exactly as it was frozen: files, running programs and terminals. Nothing is installed on your computer.",
 	from: "link",
+	engine: (info) => info && engines.built(info.public.kernel),
 	load: (progress) => blackbox.open(location.href, { api: API, progress }),
 };
 
@@ -158,14 +163,15 @@ export function Open() {
 		setProgress(0);
 		setError("");
 		try {
-			let kernel = WebAssembly.compileStreaming(fetch(KERNEL));
+			let early = source.engine(info());
+			if (early) void engines.compile(early).catch(() => {});
 			let tools = import("../lib/machine");
 			let p = await source.load((got, total) =>
 				setProgress(total ? Math.round((got / total) * 100) : null),
 			);
 			setProgress(null);
 			let machine = await tools;
-			let live = await machine.thaw(p, { kernel });
+			let live = await machine.thaw(p);
 			analytics.track("thaw", {
 				from: source.from,
 				distro: p.manifest.distro?.name ?? "base",

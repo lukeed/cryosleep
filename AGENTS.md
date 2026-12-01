@@ -23,8 +23,8 @@ Done when every command exits 0. Run each one on its own, or with `set -o pipefa
 
 Pinned to an exact version everywhere: it publishes daily, and a pod restores only on the kernel build that made it. The web app keeps older builds, so links made on them still restore: each is an `unkernel-<version>` npm alias in `apps/web/package.json` with an entry in `KEPT` (`apps/web/src/lib/engines.ts`), and its distro images stay in R2 under `<version>/`. To upgrade:
 
-1. Add the old pin to `apps/web` as an alias (`"unkernel-<old>": "npm:unkernel@<old>"`) and to `KEPT`.
-2. Change every pin together.
+1. Add the old pin to `apps/web` as an alias (`"unkernel-<old>": "npm:unkernel@<old>"`) and to `KEPT`, with `CURRENT`'s `build`.
+2. Change every pin together, and set `CURRENT`'s `build` to the new kernel's hash: `src/lib/engines.test.ts` prints it.
 3. Upload the new release's `alpine.erofs` and `debian.erofs` to `cryosleep-distros/<new>/`, and push so the site serves them before the next step.
 4. Rebuild the demo pods (see Demos) and upload them.
 5. Run Verify. Done when it passes: `src/lib/demos.test.ts` fails while a demo still carries the old pin, and `src/lib/engines.test.ts` while an alias and `KEPT` disagree.

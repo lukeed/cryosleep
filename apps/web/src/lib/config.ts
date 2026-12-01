@@ -6,7 +6,6 @@ export const DOH = "https://cloudflare-dns.com/dns-query";
 /** Cloudflare's always-pass test key unless a real one is configured. */
 export const TURNSTILE_SITE =
 	import.meta.env.VITE_TURNSTILE_SITE ?? "1x00000000000000000000AA";
-export { default as KERNEL } from "unkernel/unkernel.wasm?url";
 
 /**
  * Distros this site serves itself, from /distros/<unkernel

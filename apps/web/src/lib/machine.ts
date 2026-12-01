@@ -5,7 +5,7 @@ import { createKernel, NetStack } from "unkernel";
 
 import image from "../distro.json";
 import * as auth from "./auth";
-import { DISTROS, DOH, KERNEL, TCP } from "./config";
+import { DISTROS, DOH, TCP } from "./config";
 import * as activity from "./activity";
 import * as engines from "./engines";
 import * as net from "./net";
@@ -114,7 +114,7 @@ export async function boot(
 	let link = auth.user() ? network(true) : undefined;
 	stage("warming the kernel");
 	let vm = await createKernel({
-		kernel: KERNEL,
+		kernel: await engines.compile(engines.CURRENT),
 		distro: image.path,
 		memoryMiB: 512,
 		net: link?.device,
@@ -139,8 +139,8 @@ function local(d: Manifest.Distro, built: engines.Engine): string {
 /**
  * Resumes a pod in this tab on the unkernel build that froze it, reading its
  * distro from this site: a pod never fetches another site's URL it recorded.
- * Pass `kernel` to compile the current build's kernel while the pod downloads;
- * `net` builds the network device with the pod's own build.
+ * Its kernel compiles once per build (`engines.compile`); `net` builds the
+ * network device with the pod's own build.
  *
  * @example
  * 	let vm = await machine.resume(p);
@@ -149,7 +149,6 @@ export async function resume(
 	p: Pod,
 	options: {
 		net?: (Stack: engines.Sdk["NetStack"]) => NetDevice;
-		kernel?: Promise<WebAssembly.Module>;
 	} = {},
 ): Promise<KernelInstance> {
 	let recorded = p.manifest.distro;
@@ -163,11 +162,7 @@ export async function resume(
 		throw new Error(
 			`This machine was frozen on unkernel ${version}, which this site no longer keeps. A link lasts at most 30 days, so it may also have melted.`,
 		);
-	let sdk = await built.sdk();
-	let kernel =
-		built === engines.CURRENT && options.kernel
-			? await options.kernel
-			: await WebAssembly.compileStreaming(fetch(built.kernel));
+	let [sdk, kernel] = await Promise.all([built.sdk(), engines.compile(built)]);
 	return shuttle.resume(p, {
 		engine: { version, createKernel: sdk.createKernel as typeof createKernel },
 		kernel,
@@ -225,11 +220,10 @@ export type Live = { local: Local; booted: Booted };
  */
 export async function thaw(
 	p: Pod,
-	options: { network?: boolean; kernel?: Promise<WebAssembly.Module> } = {},
+	options: { network?: boolean } = {},
 ): Promise<Live> {
 	let link: ReturnType<typeof network> | undefined;
 	let vm = await resume(p, {
-		kernel: options.kernel,
 		net:
 			p.snapshot.devices?.network !== undefined
 				? (Stack) => (link = network(options.network ?? false, Stack)).device
