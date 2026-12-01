@@ -25,7 +25,7 @@ Pinned to an exact version everywhere: it publishes daily, and a pod restores on
 
 1. Add the old pin to `apps/web` as an alias (`"unkernel-<old>": "npm:unkernel@<old>"`) and to `KEPT`, with `CURRENT`'s `build`.
 2. Change every pin together, and set `CURRENT`'s `build` to the new kernel's hash: `src/lib/engines.test.ts` prints it.
-3. Upload the new release's `alpine.erofs` and `debian.erofs` to `cryosleep-distros/<new>/`, and push so the site serves them before the next step.
+3. Upload the new release's `distros.json`, `alpine.erofs` and `debian.erofs` to `cryosleep-distros/<new>/`, and push so the site serves them before the next step. Builds read distro images from there (`assets`, and the tests in CI through `UNKERNEL_RELEASE_URL`), and from the GitHub release only while R2 does not have the version.
 4. Rebuild the demo pods (see Demos) and upload them.
 5. Run Verify. Done when it passes: `src/lib/demos.test.ts` fails while a demo still carries the old pin, and `src/lib/engines.test.ts` while an alias and `KEPT` disagree.
 
@@ -72,7 +72,7 @@ A push to `main` deploys what changed: `.github/workflows/ci.yml` runs Verify, b
 
 The GitHub repo holds `CLOUDFLARE_API_TOKEN` (a user token, "cryosleep GitHub Actions": Workers Scripts Write and D1 Write on the account, Workers Routes Write on the `cryosleep.dev` zone), `CLOUDFLARE_ACCOUNT_ID`, and the variable `TURNSTILE_SITE` (the widget's public site key). Agents cannot delete Cloudflare tokens: reuse this one rather than make another.
 
-Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosleep-pods` and `cryosleep-distros` (with `alpine.erofs` and `debian.erofs` under each kept unkernel version), and the Turnstile widget `cryosleep`.
+Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosleep-pods` and `cryosleep-distros` (with `distros.json`, `alpine.erofs` and `debian.erofs` under each kept unkernel version), and the Turnstile widget `cryosleep`.
 
 Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, not by CI:
 
@@ -81,4 +81,4 @@ Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, no
 
 Sign-in uses the GitHub App "cryosleep.dev" (https://github.com/apps/cryosleep-dev, owned by lukeed; "cryosleep" is a GitHub account's name). Its client id and app id are in `apps/api/wrangler.jsonc`; the API holds `GITHUB_CLIENT_SECRET`, `GITHUB_APP_KEY` (its private key) and `GITHUB_WEBHOOK_SECRET` as secrets. It asks for metadata and contents read, pull requests and checks write, and the `pull_request` event; its webhook (`https://api.cryosleep.dev/github/webhook`) is off until that endpoint exists. Device flow, the logo (`apps/web/public/brand/app-icon.png`) and the badge color are set in the app's settings page: GitHub has no API for them. A lost private key is replaced by generating a new one there.
 
-The web worker serves `/distros/*` and `/demos/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs both images from its release uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<version>/<name>.erofs --file <path> --remote`, for `alpine` and `debian`.
+The web worker serves `/distros/*` and `/demos/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs its release's index and both images uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<version>/<file> --file <path> --remote`, for `distros.json` (add `--content-type application/json`), `alpine.erofs` and `debian.erofs`.

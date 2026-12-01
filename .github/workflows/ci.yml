@@ -37,6 +37,16 @@ jobs:
           cache: false
 
       - run: bun install --frozen-lockfile
+      - name: Read distro images from cryosleep.dev
+        run: |
+          url="https://cryosleep.dev/distros/$(jq -r .dependencies.unkernel apps/web/package.json)/"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -I "${url}distros.json")
+          if [ "$code" = 200 ]; then
+            echo "UNKERNEL_RELEASE_URL=$url" >> "$GITHUB_ENV"
+          elif [ "$code" != 404 ]; then
+            echo "::error::HEAD ${url}distros.json answered $code"
+            exit 1
+          fi
       - run: bunx playwright install --with-deps chromium
       - run: bun run --cwd apps/web assets
       - run: tidy check
