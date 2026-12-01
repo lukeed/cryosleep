@@ -80,7 +80,7 @@
     },
     "packages/blackbox": {
       "name": "@cryosleep/blackbox",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@cryosleep/pod": "workspace:*",
       },
@@ -93,7 +93,7 @@
     },
     "packages/bridge": {
       "name": "@cryosleep/bridge",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@cryosleep/intercom": "workspace:*",
         "@cryosleep/pod": "workspace:*",
@@ -109,7 +109,7 @@
     },
     "packages/cli": {
       "name": "cryosleep",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "bin": {
         "cryosleep": "dist/bin.js",
       },
@@ -123,7 +123,7 @@
     },
     "packages/intercom": {
       "name": "@cryosleep/intercom",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "devDependencies": {
         "unkernel": "0.3.0-261130-3ef745b",
       },
@@ -133,7 +133,7 @@
     },
     "packages/pod": {
       "name": "@cryosleep/pod",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "age-encryption": "0.3.1",
       },
@@ -146,7 +146,7 @@
     },
     "packages/preflight": {
       "name": "@cryosleep/preflight",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "bin": {
         "cryosleep-preflight": "dist/bin.js",
       },
@@ -162,7 +162,7 @@
     },
     "packages/shuttle": {
       "name": "@cryosleep/shuttle",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "dependencies": {
         "@cryosleep/blackbox": "workspace:*",
         "@cryosleep/intercom": "workspace:*",
@@ -177,7 +177,7 @@
     },
     "packages/wisp": {
       "name": "@cryosleep/wisp",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "devDependencies": {
         "@types/ws": "8.18.2",
         "miniflare": "5.20261127.0-beta",

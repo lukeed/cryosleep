@@ -1,6 +1,6 @@
 {
 	"name": "@cryosleep/pod",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"type": "module",
 	"description": "A running Linux machine as a file: snapshot, distro and kernel, compressed and encrypted",
 	"license": "MIT",
