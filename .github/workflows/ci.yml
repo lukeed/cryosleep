@@ -18,9 +18,14 @@ on:
 permissions:
   contents: read
 
+# Only a pull request's newer run cancels the older: a push to main or a tag may be deploying or publishing.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
 
 env:
   MISE_LOCKED: "1"
@@ -89,20 +94,20 @@ jobs:
       - run: bun deploy.ts ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
 
   # https://docs.npmjs.com/trusted-publishers
+  # A v* tag publishes. Every other run takes the same steps with --dry-run.
   publish:
     name: Publish
     needs: check
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
-      group: publish
+      group: publish-${{ github.ref }}
       cancel-in-progress: false
     permissions:
       contents: write
       id-token: write
     env:
-      TAG: ${{ github.ref_name }}
+      RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,12 +116,18 @@ jobs:
         with:
           cache: false
 
+      # A prerelease goes out under its identifier: v1.0.0-rc.1 as rc.
       - name: Check versions
         run: |
+          if [ "$RELEASE" = true ]; then
+            TAG=$GITHUB_REF_NAME
+          else
+            TAG=v$(jq -r .version packages/pod/package.json)
+          fi
           for file in packages/*/package.json; do
             version=$(jq -r .version "$file")
             if [ "v$version" != "$TAG" ]; then
-              echo "::error file=$file::version $version doesn't match the tag $TAG"
+              echo "::error file=$file::version $version doesn't match $TAG"
               exit 1
             fi
           done
@@ -124,6 +135,18 @@ jobs:
             echo "::error::apps/docs/content/releases/$TAG.md is missing; write the release notes there"
             exit 1
           fi
+          case $TAG in
+          *-*) pre=${TAG#*-}; tag=${pre%%.*} ;;
+          *) tag=latest ;;
+          esac
+          case $tag in
+          [0-9]*)
+            echo "::error::npm reads the dist-tag $tag as a version range; name the prerelease, as in v1.0.0-rc.1"
+            exit 1
+            ;;
+          esac
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "DIST_TAG=$tag" >> "$GITHUB_ENV"
 
       - run: bun install --frozen-lockfile
       - run: bun run build
@@ -136,19 +159,42 @@ jobs:
             (cd "$dir" && bun pm pack --quiet --destination "$GITHUB_WORKSPACE/dist")
           done
 
-      # A prerelease goes out under its identifier: v1.0.0-rc.1 as rc.
+      # Each tarball names its package and version, depends on no workspace range, and holds every file its entry points name.
+      - name: Check tarballs
+        run: |
+          for file in packages/*/package.json; do
+            name=$(jq -r .name "$file")
+            tgz="./dist/$(echo "${name#@}" | tr / -)-${TAG#v}.tgz"
+            if [ ! -f "$tgz" ]; then
+              echo "::error::$tgz is missing"
+              exit 1
+            fi
+            echo "::group::$tgz"
+            tar -tzf "$tgz" | sed 's#^package/##' | sort | tee files.txt
+            echo "::endgroup::"
+            tar -xzOf "$tgz" package/package.json > manifest.json
+            if [ "$(jq -r '.name + "@" + .version' manifest.json)" != "$name@${TAG#v}" ]; then
+              echo "::error::$tgz holds $(jq -r '.name + "@" + .version' manifest.json), not $name@${TAG#v}"
+              exit 1
+            fi
+            ranges=$(jq -r '[.dependencies, .peerDependencies, .optionalDependencies] | map(. // {}) | add | to_entries[] | select(.value | startswith("workspace:")) | "\(.key)@\(.value)"' manifest.json)
+            if [ -n "$ranges" ]; then
+              echo "::error::$tgz depends on a workspace range: $ranges"
+              exit 1
+            fi
+            jq -r '[.main, .module, .types, (.bin | if type == "object" then .[] else . end), (.exports | .. | strings)] | .[] | select(. != null)' manifest.json \
+              | while read -r path; do
+                if ! grep -qxF "${path#./}" files.txt; then
+                  echo "::error::$tgz has no $path, which its package.json names"
+                  exit 1
+                fi
+              done
+          done
+
       - name: Publish → npm
         run: |
-          case $TAG in
-          *-*) pre=${TAG#*-}; tag=${pre%%.*} ;;
-          *) tag=latest ;;
-          esac
-          case $tag in
-          [0-9]*)
-            echo "::error::npm reads the dist-tag $tag as a version range; name the prerelease, as in v1.0.0-rc.1"
-            exit 1
-            ;;
-          esac
+          dry=()
+          [ "$RELEASE" = true ] || dry=(--dry-run)
           for file in packages/*/package.json; do
             name=$(jq -r .name "$file")
             code=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/${TAG#v}")
@@ -158,17 +204,24 @@ jobs:
             *) echo "::error::could not read $name from npm: HTTP $code"; exit 1 ;;
             esac
             # Without ./, npm reads dist/x.tgz as the GitHub repository dist/x.tgz.
-            npm publish "./dist/$(echo "${name#@}" | tr / -)-${TAG#v}.tgz" --provenance --access public --tag "$tag"
+            npm publish "./dist/$(echo "${name#@}" | tr / -)-${TAG#v}.tgz" "${dry[@]}" --provenance --access public --tag "$DIST_TAG"
           done
 
       # The notes are the release page of the docs, without its frontmatter, with links to the site.
       - name: GitHub release
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           awk 'n >= 2 { print } /^---$/ && n < 2 { n++ }' "apps/docs/content/releases/$TAG.md" \
             | sed -E 's#\]\(/#](https://cryosleep.dev/#g' > notes.md
+          if grep -nE '\]\(/|href="/|src="/' notes.md; then
+            echo "::error::notes.md keeps a link relative to the site"
+            exit 1
+          fi
+          echo "::group::notes.md"
+          cat notes.md
+          echo "::endgroup::"
+          [ "$RELEASE" = true ] || exit 0
           flags=()
           case $TAG in *-*) flags=(--prerelease) ;; esac
           if ! gh release view "$TAG" > /dev/null 2>&1; then
