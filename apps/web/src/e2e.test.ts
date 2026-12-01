@@ -148,8 +148,9 @@ async function signedIn(url: string): Promise<Page> {
  * keys can arrive before the session is attached.
  */
 async function ready(page: Page): Promise<void> {
+	let tag = crypto.randomUUID().slice(0, 6);
 	for (let i = 1; i <= 10; i++) {
-		await type(page, `echo ready-$((${i}*7))\n`);
+		await type(page, `echo ready-${tag}-$((${i}*7))\n`);
 		let ok = await page
 			.waitForFunction(
 				(n) =>
@@ -159,8 +160,8 @@ async function ready(page: Page): Promise<void> {
 								".screen-panel .xterm-rows",
 							),
 						].find((e) => e.offsetParent !== null)?.textContent ?? ""
-					).includes(`ready-${n}`),
-				i * 7,
+					).includes(n),
+				`ready-${tag}-${i * 7}`,
 				{ timeout: 2000 },
 			)
 			.then(
