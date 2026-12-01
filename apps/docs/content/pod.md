@@ -43,13 +43,14 @@ let again = await createKernel({ restore: opened.snapshot });
 
 ### pod.create(snapshot, options?)
 
-Returns a pod for an unkernel snapshot. The manifest records the unkernel version that runs now.
+Returns a pod for an unkernel snapshot. The manifest records the unkernel version that took it.
 
-| Option     | Type              |                                                                              |
-| ---------- | ----------------- | ---------------------------------------------------------------------------- |
-| `title`    | `string`          | A name for people. It is encrypted with the rest.                            |
-| `distro`   | `Manifest.Distro` | The distro the machine booted: `name`, `url`, `sha256`, and `size`.          |
-| `sessions` | `string[]`        | The terminal sessions to attach to after a restore. Default: the snapshot's. |
+| Option     | Type              |                                                                                       |
+| ---------- | ----------------- | ------------------------------------------------------------------------------------- |
+| `title`    | `string`          | A name for people. It is encrypted with the rest.                                     |
+| `distro`   | `Manifest.Distro` | The distro the machine booted: `name`, `url`, `sha256`, and `size`.                   |
+| `sessions` | `string[]`        | The terminal sessions to attach to after a restore. Default: the snapshot's.          |
+| `unkernel` | `string`          | The unkernel version that took the snapshot. Default: the one this package runs with. |
 
 ### pod.seal(pod, key?)
 
@@ -63,9 +64,9 @@ Decrypts and reads a pod. Returns `{ manifest, snapshot }`.
 
 Returns a new key, safe to put in a URL fragment.
 
-### pod.mismatch(manifest)
+### pod.mismatch(manifest, version?)
 
-Returns why a pod can't resume with the unkernel that runs now, or `undefined` when it can. The kernel checks the exact build again when it restores.
+Returns why a pod can't resume with unkernel `version`, or `undefined` when it can. Default: the unkernel this package runs with. The kernel checks the exact build again when it restores.
 
 ### pod.describe(manifest)
 
@@ -73,5 +74,5 @@ Returns the `public` description of a manifest, as `seal` does.
 
 ## Where a pod can resume
 
-- **The same unkernel version.** A pod restores only on the kernel build that made it. Pin an exact unkernel version.
+- **The same unkernel version.** A pod restores only on the kernel build that made it. Pin an exact unkernel version. To restore pods from an older build, install it next to the current one under an npm alias, and pass it to [`shuttle.resume`](/docs/shuttle/) as `engine`.
 - **The same distro image, from the same kind of source.** unkernel checks a distro's content, and also the freshness stamp of where it read it: a file's modified time, or an HTTP `ETag`. A pod frozen from a local file refuses the same image over HTTP. Freeze against the URL your readers will use.

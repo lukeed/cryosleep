@@ -40,6 +40,17 @@ export type SuspendOptions = {
 	 * machine that goes on never ran past the pod.
 	 */
 	hold?: (p: Pod) => Promise<"stop" | "continue">;
+	/**
+	 * The unkernel version the machine runs, when it is an older build kept to
+	 * restore older pods.
+	 */
+	unkernel?: string;
+};
+
+/** An unkernel build to restore with: its version and its `createKernel`. */
+export type Engine = {
+	version: string;
+	createKernel: typeof createKernel;
 };
 
 export type ResumeOptions = Omit<CreateKernelOptions, "restore" | "distro"> & {
@@ -48,6 +59,11 @@ export type ResumeOptions = Omit<CreateKernelOptions, "restore" | "distro"> & {
 	 * (eg a cached file).
 	 */
 	distro?: string;
+	/**
+	 * The build to restore with, when the pod came from an older one. Default:
+	 * the unkernel this package runs with.
+	 */
+	engine?: Engine;
 };
 
 /**
@@ -62,7 +78,11 @@ export async function suspend(
 	options: SuspendOptions = {},
 ): Promise<Pod> {
 	let made = (s: KernelSnapshot) =>
-		pod.create(s, { title: options.title, distro: options.distro });
+		pod.create(s, {
+			title: options.title,
+			distro: options.distro,
+			unkernel: options.unkernel,
+		});
 	let { hold } = options;
 	let held: Pod | undefined;
 	let snap = (): Promise<KernelSnapshot> =>
@@ -125,13 +145,13 @@ export async function resume(
 	p: Pod,
 	options: ResumeOptions = {},
 ): Promise<KernelInstance> {
-	let why = pod.mismatch(p.manifest);
+	let { distro, engine, ...rest } = options;
+	let why = pod.mismatch(p.manifest, engine?.version);
 	if (why) throw new Error(`This pod cannot resume here: ${why}`);
-	let { distro, ...rest } = options;
 	let source = distro ?? p.manifest.distro?.url;
 	let needsNet =
 		p.snapshot.devices?.network !== undefined && rest.net === undefined;
-	return createKernel({
+	return (engine?.createKernel ?? createKernel)({
 		...rest,
 		...(needsNet ? { net: offline } : {}),
 		...(source ? { distro: source } : {}),

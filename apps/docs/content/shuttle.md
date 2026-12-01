@@ -53,15 +53,30 @@ await host.adopt(frozen.manifest.sessions);
 
 Freezes a machine into a [pod](/docs/pod/). It retries the snapshot while terminal data is in flight.
 
-| Option   | Type              |                                                               |
-| -------- | ----------------- | ------------------------------------------------------------- |
-| `distro` | `Manifest.Distro` | The distro the machine booted, so the pod can find it again.  |
-| `title`  | `string`          | A name for people.                                            |
-| `keep`   | `boolean`         | Keep the machine running after the snapshot. Default `false`. |
+| Option     | Type              |                                                                                       |
+| ---------- | ----------------- | ------------------------------------------------------------------------------------- |
+| `distro`   | `Manifest.Distro` | The distro the machine booted, so the pod can find it again.                          |
+| `title`    | `string`          | A name for people.                                                                    |
+| `keep`     | `boolean`         | Keep the machine running after the snapshot. Default `false`.                         |
+| `unkernel` | `string`          | The unkernel version the machine runs, when it is an older build than this package's. |
 
 ### shuttle.resume(pod, options?)
 
 Starts a machine from a pod, where it left off. Takes unkernel's `createKernel` options. `distro` reads the distro image from another place than the URL the pod recorded, such as a cached file. A pod frozen with a network card gets `shuttle.offline` unless you pass `net`.
+
+`engine` restores a pod from an older unkernel build: `{ version, createKernel }` from that build. Install the build under an npm alias:
+
+```sh
+npm install unkernel-0.2.0-261127-3b71fa5@npm:unkernel@0.2.0-261127-3b71fa5
+```
+
+```js
+import * as old from "unkernel-0.2.0-261127-3b71fa5";
+
+let vm = await shuttle.resume(frozen, {
+	engine: { version: "0.2.0-261127-3b71fa5", createKernel: old.createKernel },
+});
+```
 
 ### shuttle.send(vm, options?)
 

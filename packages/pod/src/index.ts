@@ -68,6 +68,11 @@ export type Options = {
 	title?: string;
 	distro?: Manifest.Distro;
 	sessions?: string[];
+	/**
+	 * The unkernel version whose kernel took the snapshot, when it is not the one
+	 * this package runs with (an older build kept to restore older pods).
+	 */
+	unkernel?: string;
 };
 
 /**
@@ -93,7 +98,10 @@ export function create(snapshot: KernelSnapshot, options: Options = {}): Pod {
 			format: FORMAT,
 			created: new Date().toISOString(),
 			title: options.title,
-			kernel: { unkernel: meta.version, fingerprint: snapshot.fingerprint },
+			kernel: {
+				unkernel: options.unkernel ?? meta.version,
+				fingerprint: snapshot.fingerprint,
+			},
 			distro: options.distro,
 			memory: Math.round(snapshot.memory.byteLength / 1048576),
 			cpus: snapshot.cpus ?? 1,
@@ -266,13 +274,17 @@ export async function open(
 }
 
 /**
- * Why `manifest` cannot resume with this build, or `undefined` when it can. The
- * kernel itself checks the exact build at restore.
+ * Why `manifest` cannot resume with unkernel `version` (default: the one this
+ * package runs with), or `undefined` when it can. The kernel itself checks the
+ * exact build at restore.
  *
  * @example
  * 	let why = pod.mismatch(p.manifest);
  */
-export function mismatch(manifest: Manifest): string | undefined {
-	if (manifest.kernel.unkernel !== meta.version)
-		return `made with unkernel ${manifest.kernel.unkernel}, this is ${meta.version}`;
+export function mismatch(
+	manifest: Manifest,
+	version: string = meta.version,
+): string | undefined {
+	if (manifest.kernel.unkernel !== version)
+		return `made with unkernel ${manifest.kernel.unkernel}, this is ${version}`;
 }

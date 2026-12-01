@@ -13,6 +13,8 @@ export type Hosting = {
 	host: Host;
 	/** The distro the machine runs, when it came from a pod that named one. */
 	distro?: Manifest.Distro;
+	/** The unkernel version the machine runs, when it is an older build. */
+	unkernel?: string;
 	/** Stops sharing; the machine keeps running. */
 	stop(): Promise<void>;
 };
@@ -169,6 +171,7 @@ export async function handoff(
 	await shuttle
 		.suspend(hosting.vm, {
 			distro: options.distro ?? hosting.distro,
+			unkernel: hosting.unkernel,
 			async hold(p) {
 				try {
 					sent = await shuttle.transmit(
@@ -228,7 +231,11 @@ export function follow(
 		let vm: Hosted | undefined;
 		try {
 			vm = await options.resume(p);
-			let hosting = { ...serve(room, vm), distro: p.manifest.distro };
+			let hosting = {
+				...serve(room, vm),
+				distro: p.manifest.distro,
+				unkernel: p.manifest.kernel.unkernel,
+			};
 			await hosting.host.adopt(p.manifest.sessions);
 			reply.send(encoder.encode(JSON.stringify({ ok: true })));
 			options.hosting(hosting);
