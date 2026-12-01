@@ -1,6 +1,6 @@
 {
 	"name": "@cryosleep/shuttle",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"type": "module",
 	"description": "Move a running Linux machine between devices",
 	"license": "MIT",
