@@ -59,8 +59,8 @@ export default defineConfig(({ mode }) => {
 				},
 			],
 		},
-		// The unkernel SDK is one ~950 kB chunk, loaded only when a machine thaws.
-		build: { target: "es2023", chunkSizeWarningLimit: 1000 },
+		// Each unkernel SDK is one chunk of up to ~1.4 MB, loaded only when a machine starts.
+		build: { target: "es2023", chunkSizeWarningLimit: 1500 },
 		server: { port: 5173 },
 	};
 });
