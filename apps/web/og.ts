@@ -27,21 +27,66 @@ const CARDS: Card[] = [
 	},
 	{
 		name: "pod",
-		label: "a frozen machine",
+		label: "a shared machine",
 		title: "Someone sent you <em>a machine.</em>",
-		sub: "It thaws in your browser, exactly as it was frozen.",
+		sub: "Restore it in your browser, mid-command.",
 		icon: "thaw",
 		frame: 140,
 	},
 	{
 		name: "room",
-		label: "crew invite",
-		title: "You are invited <em>aboard.</em>",
-		sub: "Share a running machine's terminals, live, peer to peer.",
+		label: "invite",
+		title: "You are invited<br>to <em>a machine.</em>",
+		sub: "Use its terminals with everyone on it, live, peer to peer.",
 	},
 ];
 
 const FONTS = "/node_modules/@fontsource";
+
+/** The verbs of the front page's hero, with the pod each one shows. */
+const BEATS = [
+	{ icon: "frozen", verb: "Freeze", rest: "it mid-command." },
+	{ icon: "transit", verb: "Export", rest: "it as a link." },
+	{ icon: "running", verb: "Resume", rest: "it on another device." },
+];
+
+/**
+ * The README's header, drawn at 2x: the lockup, the tagline and the hero's
+ * verbs, beside the pod.
+ */
+const HEADER = { width: 1280, height: 440 };
+
+function header(): string {
+	let beats = BEATS.map(
+		(b) =>
+			`<li><img class="px ${b.icon}" src="/public/brand/${b.icon}.svg" alt=""><b>${b.verb}</b><span>${b.rest}</span></li>`,
+	).join("");
+	return `<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:"Chakra Petch";font-weight:600;src:url(${FONTS}/chakra-petch/files/chakra-petch-latin-600-normal.woff2)}
+@font-face{font-family:"IBM Plex Mono";font-weight:500;src:url(${FONTS}/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2)}
+*{box-sizing:border-box}html,body{margin:0}
+.card{position:relative;width:${HEADER.width}px;height:${HEADER.height}px;overflow:hidden;color:#e6fbff;border-radius:16px;
+background:radial-gradient(700px 420px at 82% 30%,rgba(143,227,240,.12),transparent 60%),radial-gradient(600px 400px at -5% 120%,rgba(255,181,71,.06),transparent 60%),
+repeating-linear-gradient(0deg,transparent 0 39px,rgba(143,227,240,.03) 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,rgba(143,227,240,.03) 39px 40px),#071216}
+.px{image-rendering:pixelated}
+.stars{position:absolute;inset:0;background:url(/public/brand/stars.svg) center/1280px auto;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent 0 52%,#000 72%);mask-image:linear-gradient(90deg,transparent 0 52%,#000 72%)}
+.text{position:absolute;left:72px;top:64px}
+.lockup{display:block;height:36px}
+h1{margin:44px 0 30px;font:600 64px/1 "Chakra Petch",sans-serif;letter-spacing:-.01em}
+h1 em{font-style:normal;color:#8fe3f0}
+ul{display:grid;grid-template-columns:32px max-content max-content;row-gap:12px;margin:0;padding:0;list-style:none}
+li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;font:600 22px/32px "Chakra Petch",sans-serif}
+li img{width:32px;height:32px;object-fit:contain;object-position:right;align-self:center}
+li img.transit{width:43px;margin-left:-11px}
+li b{padding:0 12px 0 16px;font:500 14px/32px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#8fe3f0}
+.pod{position:absolute;right:96px;top:70px;width:300px;height:300px}.pod svg{width:100%;height:100%}
+</style></head><body><div class="card"><div class="stars"></div>
+<div class="text"><img class="lockup px" src="/public/brand/lockup.svg" alt=""><h1>A real VM <em>in a tab.</em></h1><ul>${beats}</ul></div>
+<div class="pod px">${POD}</div>
+</div></body></html>`;
+}
+
+let POD = "";
 
 /**
  * The square app icon: the pod mark on the hull, for GitHub and other
@@ -87,6 +132,10 @@ let server = Bun.serve({
 		let path = decodeURIComponent(new URL(req.url).pathname);
 		if (path === "/icon.html")
 			return new Response(ICON, { headers: { "content-type": "text/html" } });
+		if (path === "/header.html")
+			return new Response(header(), {
+				headers: { "content-type": "text/html" },
+			});
 		let card = CARDS.find((c) => path === `/${c.name}.html`);
 		if (card)
 			return new Response(await html(card), {
@@ -101,6 +150,7 @@ let server = Bun.serve({
 	},
 });
 
+POD = await Bun.file(join(ROOT, "public/brand/frozen.svg")).text();
 await mkdir(OUT, { recursive: true });
 let browser = await chromium.launch();
 let page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
@@ -120,5 +170,16 @@ let square = await browser.newPage({ viewport: { width: 512, height: 512 } });
 await square.goto(`http://127.0.0.1:${server.port}/icon.html`);
 await square.screenshot({ path: join(ROOT, "public/brand/app-icon.png") });
 console.log("~> public/brand/app-icon.png");
+let wide = await browser.newPage({
+	viewport: HEADER,
+	deviceScaleFactor: 2,
+});
+await wide.goto(`http://127.0.0.1:${server.port}/header.html`);
+await wide.evaluate(() => document.fonts.ready);
+await wide.screenshot({
+	path: join(ROOT, "../../brand/readme-header.png"),
+	omitBackground: true,
+});
+console.log("~> brand/readme-header.png");
 await browser.close();
 void server.stop(true);

@@ -52,7 +52,7 @@ Write the docs in plain technical English, the same as bongo's own. A package pa
 
 ## Link previews
 
-`apps/web/public/og/` holds the Open Graph cards: `site.png` for every page, `pod.png` for `/b/…` links and `room.png` for `/r`. `bun run --cwd apps/web og` renders them from `apps/web/og.ts` with Playwright's Chromium, the site fonts and the pixel art in `public/brand`; its output is committed. The web worker rewrites the meta tags for `/b/*` and `/r` (`run_worker_first` in `apps/web/wrangler.jsonc`). A pod link's preview never describes the pod: its key stays in the fragment.
+`apps/web/public/og/` holds the Open Graph cards: `site.png` for every page, `pod.png` for `/b/…` links and `room.png` for `/r`. `bun run --cwd apps/web og` renders them from `apps/web/og.ts` with Playwright's Chromium, the site fonts and the pixel art in `public/brand`; its output is committed. The same script renders the README's header, `brand/readme-header.png` (dark, at 2x), from the hero's copy and art: change the tagline or the verbs there and in `apps/web/src/pages/landing.tsx` together, then run it. The web worker rewrites the meta tags for `/b/*` and `/r` (`run_worker_first` in `apps/web/wrangler.jsonc`). A pod link's preview never describes the pod: its key stays in the fragment.
 
 ## Limits
 

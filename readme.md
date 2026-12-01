@@ -1,8 +1,5 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: light)" srcset="brand/readme-header-light.svg" />
-    <img src="brand/readme-header.svg" alt="cryosleep: a real VM in a tab" width="640" />
-  </picture>
+  <img src="brand/readme-header.png" alt="cryosleep: a real VM in a tab. Freeze it mid-command. Export it as a link. Resume it on another device." width="640" />
 </div>
 
 # cryosleep
@@ -31,7 +28,7 @@ cryosleep boots a real Linux machine in your browser (or Node), then lets you fr
 
 ## Try it
 
-Head to **[cryosleep.dev](https://cryosleep.dev)** and hit _Thaw_. Or, from a terminal:
+Head to **[cryosleep.dev](https://cryosleep.dev)** and hit _Try it now_. Or, from a terminal:
 
 ```sh
 $ bunx cryosleep run --share
