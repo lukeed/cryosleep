@@ -192,6 +192,9 @@ export function create<R>(dialer: Dialer, options: Options<R> = {}): Server<R> {
 		motd,
 	} = options;
 	let udp = options.udp !== false && dialer.udp !== undefined;
+	/** A CONTINUE resets a client's credit while its last grant may be in flight. */
+	let ceiling = 2 * buffer;
+	let credit = (s: Tcp) => Math.max(0, buffer - s.queue.length);
 	let allow =
 		options.allow ?? ((t: Target) => local || !address.isLocal(t.host));
 
@@ -272,7 +275,7 @@ export function create<R>(dialer: Dialer, options: Options<R> = {}): Server<R> {
 							send({
 								kind: Kind.Continue,
 								stream: id,
-								buffer: buffer - s.queue.length,
+								buffer: credit(s),
 							});
 						}
 					}
@@ -346,7 +349,7 @@ export function create<R>(dialer: Dialer, options: Options<R> = {}): Server<R> {
 					send({
 						kind: Kind.Continue,
 						stream: id,
-						buffer: buffer - s.queue.length,
+						buffer: credit(s),
 					});
 				void drain(id, s);
 				void pump(id, s, s.conn!.readable);
@@ -410,7 +413,8 @@ export function create<R>(dialer: Dialer, options: Options<R> = {}): Server<R> {
 				let copy = p.data.slice();
 				if (s.type === "udp")
 					return s.dgram ? s.dgram.send(copy) : void s.early.push(copy);
-				if (s.queue.length >= buffer) return end(p.stream, s, Reason.Throttled);
+				if (s.queue.length >= ceiling)
+					return end(p.stream, s, Reason.Throttled);
 				s.queue.push(copy);
 				void drain(p.stream, s);
 			};
