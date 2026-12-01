@@ -4,6 +4,17 @@
 	"type": "module",
 	"description": "Give every pull request a running machine with the branch already built",
 	"license": "MIT",
+	"author": {
+		"name": "Luke Edwards",
+		"email": "luke.edwards05@gmail.com",
+		"url": "https://lukeed.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/lukeed/cryosleep.git",
+		"directory": "packages/preflight"
+	},
+	"homepage": "https://cryosleep.dev/docs/preflight/",
 	"bin": {
 		"cryosleep-preflight": "dist/bin.js"
 	},

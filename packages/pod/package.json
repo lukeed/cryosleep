@@ -4,6 +4,17 @@
 	"type": "module",
 	"description": "A running Linux machine as a file: snapshot, distro and kernel, compressed and encrypted",
 	"license": "MIT",
+	"author": {
+		"name": "Luke Edwards",
+		"email": "luke.edwards05@gmail.com",
+		"url": "https://lukeed.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/lukeed/cryosleep.git",
+		"directory": "packages/pod"
+	},
+	"homepage": "https://cryosleep.dev/docs/pod/",
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",

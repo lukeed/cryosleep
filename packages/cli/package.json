@@ -4,6 +4,17 @@
 	"type": "module",
 	"description": "Freeze a running Linux machine into a link, and thaw one in your terminal",
 	"license": "MIT",
+	"author": {
+		"name": "Luke Edwards",
+		"email": "luke.edwards05@gmail.com",
+		"url": "https://lukeed.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/lukeed/cryosleep.git",
+		"directory": "packages/cli"
+	},
+	"homepage": "https://cryosleep.dev/docs/cli/",
 	"bin": {
 		"cryosleep": "dist/bin.js"
 	},

@@ -4,6 +4,17 @@
 	"type": "module",
 	"description": "A Wisp v2 client and server, with v1 fallback, for browsers, Bun, Node and Cloudflare Workers",
 	"license": "MIT",
+	"author": {
+		"name": "Luke Edwards",
+		"email": "luke.edwards05@gmail.com",
+		"url": "https://lukeed.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/lukeed/cryosleep.git",
+		"directory": "packages/wisp"
+	},
+	"homepage": "https://cryosleep.dev/docs/wisp/",
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",

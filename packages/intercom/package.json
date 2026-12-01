@@ -4,6 +4,17 @@
 	"type": "module",
 	"description": "Share terminals of a running unkernel machine over any message channel",
 	"license": "MIT",
+	"author": {
+		"name": "Luke Edwards",
+		"email": "luke.edwards05@gmail.com",
+		"url": "https://lukeed.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/lukeed/cryosleep.git",
+		"directory": "packages/intercom"
+	},
+	"homepage": "https://cryosleep.dev/docs/intercom/",
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
