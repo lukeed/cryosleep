@@ -26,7 +26,6 @@
 		"apps/docs/*.ts",
 		"apps/docs/assets/*.ts",
 		"testing",
-		"fmt.ts",
 		"build.ts"
 	]
 }

@@ -39,7 +39,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
       - run: bun run --cwd apps/web assets
-      - run: bun fmt --check
+      - run: tidy check
       - run: bun check
       - run: bun check -p apps/api
       - run: bun check -p apps/tcp

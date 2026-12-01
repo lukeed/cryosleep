@@ -6,7 +6,7 @@ Running Linux machines (unkernel, in the browser or Node) that freeze into encry
 
 Before every commit:
 
-1. `bun fmt --check` passes. It runs [tidy](https://tidy.lukeed.com) (`fmt.ts`, config in `tidy.jsonc`) on every file git knows except SVGs, which are pixel art that tidy would put one shape to a line. `bun fmt` rewrites them.
+1. `tidy check` passes. [tidy](https://tidy.lukeed.com) (config in `tidy.jsonc`) formats every file git does not ignore; `bun fmt` (`tidy up`) rewrites them. The SVGs are pixel art: each starts with `<!-- prettier-ignore -->`, so tidy keeps them as written.
 2. Type checks pass: `bun check`, `bun check -p apps/api`, `bun check -p apps/tcp`, `bun check -p apps/web`, `bun check -p apps/web/tsconfig.worker.json`.
 3. `bun run build` and `bun run --cwd apps/docs build` pass.
 4. `bun test` passes. It boots real VMs, runs the API in Miniflare, and drives headless Chromium (`bunx playwright install chromium` once). About a minute.
