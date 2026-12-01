@@ -74,8 +74,4 @@ jobs:
         env:
           VITE_TURNSTILE_SITE: ${{ vars.TURNSTILE_SITE }}
           VITE_ANALYTICS: "1"
-      - run: bunx wrangler d1 migrations apply cryosleep --remote
-        working-directory: apps/api
-      - run: bun run --cwd apps/api deploy
-      - run: bun run --cwd apps/tcp deploy
-      - run: bun run --cwd apps/web deploy
+      - run: bun deploy.ts ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
