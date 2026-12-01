@@ -143,6 +143,12 @@ jobs:
           *-*) pre=${TAG#*-}; tag=${pre%%.*} ;;
           *) tag=latest ;;
           esac
+          case $tag in
+          [0-9]*)
+            echo "::error::npm reads the dist-tag $tag as a version range; name the prerelease, as in v1.0.0-rc.1"
+            exit 1
+            ;;
+          esac
           for file in packages/*/package.json; do
             name=$(jq -r .name "$file")
             code=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/${TAG#v}")
@@ -151,7 +157,8 @@ jobs:
             404) ;;
             *) echo "::error::could not read $name from npm: HTTP $code"; exit 1 ;;
             esac
-            npm publish "dist/$(echo "${name#@}" | tr / -)-${TAG#v}.tgz" --provenance --access public --tag "$tag"
+            # Without ./, npm reads dist/x.tgz as the GitHub repository dist/x.tgz.
+            npm publish "./dist/$(echo "${name#@}" | tr / -)-${TAG#v}.tgz" --provenance --access public --tag "$tag"
           done
 
       # The notes are the release page of the docs, without its frontmatter, with links to the site.
