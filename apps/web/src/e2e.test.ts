@@ -1,5 +1,6 @@
 import {
 	afterAll,
+	afterEach,
 	beforeAll,
 	describe,
 	expect,
@@ -98,6 +99,11 @@ afterAll(async () => {
 	if (out) await rm(out, { recursive: true, force: true });
 });
 
+afterEach(async () => {
+	for (let context of browser.contexts()) await context.close();
+	errors = [];
+});
+
 async function open(url: string): Promise<Page> {
 	let page = await (
 		await browser.newContext({ viewport: { width: 1280, height: 800 } })
@@ -151,34 +157,11 @@ async function signedIn(url: string): Promise<Page> {
 	return page;
 }
 
-/**
- * Waits until the terminal echoes what is typed: right after a thaw, the first
- * keys can arrive before the session is attached.
- */
+/** Runs a command in the terminal on screen, and waits for its output. */
 async function ready(page: Page): Promise<void> {
 	let tag = crypto.randomUUID().slice(0, 6);
-	for (let i = 1; i <= 10; i++) {
-		await type(page, `echo ready-${tag}-$((${i}*7))\n`);
-		let ok = await page
-			.waitForFunction(
-				(n) =>
-					(
-						[
-							...document.querySelectorAll<HTMLElement>(
-								".screen-panel .xterm-rows",
-							),
-						].find((e) => e.offsetParent !== null)?.textContent ?? ""
-					).includes(n),
-				`ready-${tag}-${i * 7}`,
-				{ timeout: 2000 },
-			)
-			.then(
-				() => true,
-				() => false,
-			);
-		if (ok) return;
-	}
-	throw new Error("The terminal never echoed");
+	await type(page, `echo ready-${tag}-$((6*7))\n`);
+	await screen(page, new RegExp(`ready-${tag}-42`));
 }
 
 async function screen(page: Page, pattern: RegExp): Promise<void> {
@@ -665,9 +648,9 @@ describe("web", () => {
 		await screen(host, /theirs-49/);
 
 		await host.getByRole("button", { name: "Run a copy here" }).click();
-		await host.getByRole("button", { name: "Invite" }).waitFor({
-			timeout: 60_000,
-		});
+		await host
+			.getByText("kane has the machine.")
+			.waitFor({ state: "detached", timeout: 60_000 });
 		await ready(host);
 		await type(host, "echo back-$((8*8))\n");
 		await screen(host, /back-64/);
