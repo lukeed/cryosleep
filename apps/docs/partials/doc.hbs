@@ -10,7 +10,7 @@
 					{{#each group.pages as link}}
 						<a
 							href="{{ link.path }}"
-							{{#if link.current}} aria-current="page"{{/if}}
+							{{#if link.current}} aria-current="{{ link.current }}"{{/if}}
 						>{{ link.title }}</a>
 					{{/each}}
 				</div>
@@ -18,6 +18,16 @@
 		</nav>
 	</details>
 	<main class="doc">
+		{{#if $page.section === "releases"}}<time
+				class="released"
+				datetime="{{ $utils.date.format($page.params.date).slice(0, 10) }}"
+			>Released
+				{{
+					$utils.date.format($page.params.date, {
+						dateStyle: "medium",
+						timeZone: "UTC",
+					})
+				}}</time>{{/if}}
 		<h1>{{ $page.title }}</h1>
 		<p class="lead">{{ $page.summary }}</p>
 		<article class="prose">
