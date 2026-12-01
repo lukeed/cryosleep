@@ -70,6 +70,10 @@ beforeAll(async () => {
 		Uint8Array.from({ length: 64 }, () => 7),
 	);
 	await bucket.put(
+		"0.2.0-261127-3b71fa5/distros.json",
+		JSON.stringify({ distros: [{ name: "alpine", file: "alpine.erofs" }] }),
+	);
+	await bucket.put(
 		"alpine.erofs",
 		Uint8Array.from({ length: 4096 }, (_, i) => i % 256),
 	);
@@ -135,6 +139,23 @@ describe("web worker", () => {
 		let missing = await mf.dispatchFetch(`${base}/distros/debian.erofs`);
 		expect(missing.status).toBe(404);
 		expect(await missing.text()).toBe("No such distro");
+	});
+
+	test("serves each version's distro index from R2, so builds read images from this site", async () => {
+		let index = await mf.dispatchFetch(
+			`${base}/distros/0.2.0-261127-3b71fa5/distros.json`,
+		);
+		expect(index.status).toBe(200);
+		expect(index.headers.get("content-type")).toBe("application/json");
+		expect(await index.json()).toEqual({
+			distros: [{ name: "alpine", file: "alpine.erofs" }],
+		});
+
+		let unknown = await mf.dispatchFetch(
+			`${base}/distros/0.9.9-x/distros.json`,
+		);
+		expect(unknown.status).toBe(404);
+		expect(await unknown.text()).toBe("No such distro");
 	});
 
 	test("serves demo pods from R2 in ranges, cached for good, and their pages with a preview", async () => {

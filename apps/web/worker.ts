@@ -57,10 +57,10 @@ async function scrubbed(request: Request): Promise<Request | undefined> {
 
 /**
  * A distro image, under the unkernel version whose release it came from (or at
- * the top, as before versions).
+ * the top, as before versions), or that release's index of images.
  */
 const DISTRO =
-	/^\/distros\/((?:\d+\.\d+\.\d+-[\w.-]+\/)?[a-z0-9]+\.(?:erofs|ext4))$/;
+	/^\/distros\/((?:\d+\.\d+\.\d+-[\w.-]+\/)?[a-z0-9]+\.(?:erofs|ext4)|\d+\.\d+\.\d+-[\w.-]+\/distros\.json)$/;
 /** A demo pod; its name carries a hash of its bytes, so it never changes. */
 const DEMO = /^\/demos\/([a-z]+-[0-9a-f]{16}\.pod)$/;
 const HOUR = "public, max-age=3600, must-revalidate";
@@ -156,7 +156,9 @@ async function stored(
 	});
 	if (!object) return;
 	let headers = new Headers({
-		"content-type": "application/octet-stream",
+		"content-type": key.endsWith(".json")
+			? "application/json"
+			: "application/octet-stream",
 		"accept-ranges": "bytes",
 		etag: object.httpEtag,
 		"cache-control": cache,
