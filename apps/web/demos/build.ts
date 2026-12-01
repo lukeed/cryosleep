@@ -92,7 +92,7 @@ async function shell(vm: KernelInstance): Promise<Session> {
 
 export const FROZEN = `This machine was frozen mid-command.
 
-The counter below was running when it froze. It thawed
+The counter below was running when it froze. It restored
 in your browser and carries on from the same number:
 memory, processes and terminal, all in one file.
 
