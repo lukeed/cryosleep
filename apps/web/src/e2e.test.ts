@@ -6,7 +6,7 @@ import {
 	setDefaultTimeout,
 	test,
 } from "bun:test";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -44,6 +44,8 @@ let origin = "";
 let errors: string[] = [];
 
 let root = join(import.meta.dir, "..");
+/** The build whose images sat at the top of /distros/ before versioned paths. */
+const OLD = "0.2.0-261127-3b71fa5";
 let configFile = join(root, "vite.config.ts");
 
 beforeAll(async () => {
@@ -64,6 +66,10 @@ beforeAll(async () => {
 		build: { outDir: out, emptyOutDir: true },
 		logLevel: "silent",
 	});
+	await copyFile(
+		join(out, `distros/${OLD}/alpine.erofs`),
+		join(out, "distros/alpine.erofs"),
+	);
 	site = await preview({
 		root,
 		configFile,
@@ -807,10 +813,10 @@ describe("web", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("a pod frozen on an older unkernel build restores on that build", async () => {
-		let version = "0.2.0-261127-3b71fa5";
+	test("a link made before versioned distros restores on the build that froze it", async () => {
+		let version = OLD;
 		let old = await import("unkernel-0.2.0-261127-3b71fa5");
-		let url = `${origin}/distros/${version}/alpine.erofs`;
+		let url = `${origin}/distros/alpine.erofs`;
 		let bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
 		let vm = await old.createKernel({ distro: url, memoryMiB: 256 });
 		await vm.exec("sh", ["-c", "echo old-build-$((6*7)) > /tmp/note"]);
@@ -830,7 +836,11 @@ describe("web", () => {
 
 		let page = await open(shared.url);
 		await page.getByRole("button", { name: "Restore", exact: true }).click();
-		await page.locator(".xterm-rows").waitFor({ timeout: 60_000 });
+		await page
+			.locator(".xterm-rows, .error")
+			.first()
+			.waitFor({ timeout: 60_000 });
+		expect(await page.locator(".error").allInnerTexts()).toEqual([]);
 		await ready(page);
 		await type(page, "cat /tmp/note\n");
 		await screen(page, /old-build-42/);

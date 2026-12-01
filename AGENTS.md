@@ -31,7 +31,7 @@ Pinned to an exact version everywhere: it publishes daily, and a pod restores on
 
 A link lasts at most 30 days, so drop a kept build (alias, `KEPT` entry, R2 folder) 30 days after it stops being the pin.
 
-A pod also restores only where its distro image comes from the same kind of source it froze with: a pod frozen from a local file refuses the same image over HTTP. Anything that freezes a pod for the browser (preflight, the demos) boots from `https://cryosleep.dev/distros/<version>/<name>.erofs`. The top-level `/distros/<name>.erofs` holds 0.2.0-261127-3b71fa5's images, which pods made before versioned paths recorded; R2 gives a copy the same `ETag`, so they restore from `/distros/<version>/` too.
+A pod also restores only where its distro image comes from the same kind of source it froze with: a pod frozen from a local file refuses the same image over HTTP. Anything that freezes a pod for the browser (preflight, the demos) boots from `https://cryosleep.dev/distros/<version>/<name>.erofs`. The check covers the image's URL too, so the web app reads a pod's image from the `/distros/` path it recorded when that path is on this site. The top-level `/distros/<name>.erofs` holds 0.2.0-261127-3b71fa5's images, which pods made before versioned paths recorded: keep them while that build is kept.
 
 ## Demos
 

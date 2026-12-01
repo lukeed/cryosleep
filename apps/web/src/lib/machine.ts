@@ -125,10 +125,22 @@ export async function boot(
 }
 
 /**
+ * Where this site serves a pod's distro image. The restore checks the image's
+ * URL too, so a pod that recorded one of this site's /distros/ paths reads that
+ * same path.
+ */
+function local(d: Manifest.Distro, built: engines.Engine): string {
+	let url = d.url ? URL.parse(d.url) : null;
+	return url?.origin === location.origin && url.pathname.startsWith("/distros/")
+		? url.pathname
+		: `${built.distros}/${d.name}.erofs`;
+}
+
+/**
  * Resumes a pod in this tab on the unkernel build that froze it, reading its
- * distro from this site: a pod never fetches the URL it recorded. Pass `kernel`
- * to compile the current build's kernel while the pod downloads; `net` builds
- * the network device with the pod's own build.
+ * distro from this site: a pod never fetches another site's URL it recorded.
+ * Pass `kernel` to compile the current build's kernel while the pod downloads;
+ * `net` builds the network device with the pod's own build.
  *
  * @example
  * 	let vm = await machine.resume(p);
@@ -140,10 +152,10 @@ export async function resume(
 		kernel?: Promise<WebAssembly.Module>;
 	} = {},
 ): Promise<KernelInstance> {
-	let name = p.manifest.distro?.name;
-	if (name !== undefined && !DISTROS.some((d) => d === name))
+	let recorded = p.manifest.distro;
+	if (recorded && !DISTROS.some((d) => d === recorded.name))
 		throw new Error(
-			`This machine runs ${name}, which this site cannot restore.`,
+			`This machine runs ${recorded.name}, which this site cannot restore.`,
 		);
 	let version = p.manifest.kernel.unkernel;
 	let built = engines.engine(version);
@@ -159,7 +171,7 @@ export async function resume(
 	return shuttle.resume(p, {
 		engine: { version, createKernel: sdk.createKernel as typeof createKernel },
 		kernel,
-		distro: name ? `${built.distros}/${name}.erofs` : undefined,
+		distro: recorded ? local(recorded, built) : undefined,
 		net: options.net?.(sdk.NetStack),
 	});
 }
