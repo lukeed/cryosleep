@@ -146,4 +146,41 @@ describe("peer", () => {
 		expect(closed).toBe(1);
 		expect(got).toEqual([7]);
 	});
+
+	test("gives each connection its certificate at construction, so no offer waits on one", async () => {
+		let made: RTCConfiguration[] = [];
+		let Recording = class extends EventTarget {
+			localDescription = null;
+			signalingState = "stable";
+			constructor(config: RTCConfiguration) {
+				super();
+				made.push(config);
+			}
+			createDataChannel(): FakeChannel {
+				return new FakeChannel();
+			}
+			async setLocalDescription(): Promise<void> {}
+			async setRemoteDescription(): Promise<void> {}
+			async addIceCandidate(): Promise<void> {}
+			close(): void {}
+		} as unknown as typeof RTCPeerConnection;
+		let cert = { expires: Date.now() + 86_400_000 } as RTCCertificate;
+		let wire = (you: string): peer.Wire => ({
+			you,
+			signal() {},
+			relay() {},
+			drain: async () => {},
+		});
+		peer.connect(wire("aaaaaaaa"), "bbbbbbbb", {
+			ice: [],
+			certificate: cert,
+			RTCPeerConnection: Recording,
+		});
+		peer.connect(wire("aaaaaaaa"), "cccccccc", {
+			ice: [],
+			certificate: cert,
+			RTCPeerConnection: Recording,
+		});
+		expect(made.map((c) => c.certificates)).toEqual([[cert], [cert]]);
+	});
 });

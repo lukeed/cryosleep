@@ -89,6 +89,10 @@ export async function join(
 	let { api = API, web = WEB } = options;
 	let proof = await hex(secret);
 	let id = await hex(proof);
+	let certificate =
+		options.relay === "always"
+			? undefined
+			: await peer.certificate(options.RTCPeerConnection);
 	let s: Signaling = await signal.connect(
 		`${api.replace(/^http/, "ws")}/api/rooms/${id}/ws`,
 		proof,
@@ -123,6 +127,7 @@ export async function join(
 		let made = peer.connect(wire, pid, {
 			ice: s.ice,
 			relay: options.relay,
+			certificate,
 			RTCPeerConnection: options.RTCPeerConnection,
 		});
 		peers.set(pid, made);

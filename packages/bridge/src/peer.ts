@@ -96,8 +96,31 @@ export type Options = {
 	 * relays. @default "auto"
 	 */
 	relay?: "auto" | "always" | "never";
+	/**
+	 * The DTLS certificate to use. Without one, the browser makes one in the
+	 * background, and an offer made before it is ready can fail ("Fingerprint
+	 * provided but no identity available").
+	 */
+	certificate?: RTCCertificate;
 	RTCPeerConnection?: typeof RTCPeerConnection;
 };
+
+/**
+ * A DTLS certificate for every peer connection of a room, made once before the
+ * first one.
+ *
+ * @example
+ * 	let cert = await peer.certificate();
+ */
+export async function certificate(
+	Ctor: typeof RTCPeerConnection | undefined = globalThis.RTCPeerConnection,
+): Promise<RTCCertificate | undefined> {
+	if (typeof Ctor?.generateCertificate !== "function") return;
+	return Ctor.generateCertificate({
+		name: "ECDSA",
+		namedCurve: "P-256",
+	} as EcKeyGenParams);
+}
 
 export type Peer = {
 	id: string;
@@ -143,7 +166,10 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 
 	if (relay !== "always") {
 		let Ctor = options.RTCPeerConnection ?? RTCPeerConnection;
-		pc = new Ctor({ iceServers: options.ice });
+		pc = new Ctor({
+			iceServers: options.ice,
+			...(options.certificate ? { certificates: [options.certificate] } : {}),
+		});
 		let conn = pc;
 		conn.addEventListener("negotiationneeded", async () => {
 			try {
@@ -204,6 +230,7 @@ export function connect(wire: Wire, id: string, options: Options): Peer {
 			if (dc.readyState === "open") ready();
 			else dc.addEventListener("open", ready, { once: true });
 			dc.addEventListener("error", () => resolve(undefined), { once: true });
+			dc.addEventListener("close", () => resolve(undefined), { once: true });
 		});
 		let channel: Channel = {
 			send(message) {
