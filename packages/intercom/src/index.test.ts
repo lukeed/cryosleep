@@ -153,6 +153,18 @@ describe("intercom", () => {
 		await seen(/again-keys-49\r\n/);
 	});
 
+	test("writes a cursor answer for row 1 as row 01, and passes other answers as they are", async () => {
+		let h = intercom.host(await machine());
+		let c = await viewer(h, "ripley");
+		let t = await c.open({ cols: 80, rows: 24 });
+		let seen = reader(t);
+		t.write("cat -v\n");
+		await new Promise((res) => setTimeout(res, 300));
+		t.write("\x1b[1;5R\x1b[11;5R\x1b[?1;5R\x1b[1;40R");
+		t.write("x\n");
+		await seen(/\^\[\[01;5R\^\[\[11;5R\^\[\[\?1;5R\^\[\[01;40Rx/);
+	});
+
 	test("a resumed session drops the shell's old terminal questions until someone types", async () => {
 		let out!: ReadableStreamDefaultController<Uint8Array>;
 		let encoder = new TextEncoder();
