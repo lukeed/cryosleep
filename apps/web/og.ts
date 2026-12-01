@@ -20,9 +20,9 @@ type Card = {
 const CARDS: Card[] = [
 	{
 		name: "site",
-		label: "Linux kernel · WebAssembly · no install",
-		title: "A real VM<br><em>in a tab.</em>",
-		sub: "Freeze it mid-command. Export it as a link. Resume it on another device.",
+		label: "Real Linux · in a tab · no install",
+		title: "Freeze it here.<br><em>Wake it there.</em>",
+		sub: 'A running Linux machine, frozen into a link. Whoever opens it gets the machine, <span style="white-space:nowrap">mid-command.</span>',
 		icon: "frozen",
 	},
 	{
@@ -45,7 +45,7 @@ const FONTS = "/node_modules/@fontsource";
 
 /** The verbs of the front page's hero, with the pod each one shows. */
 const BEATS = [
-	{ icon: "frozen", verb: "Freeze", rest: "it mid-command." },
+	{ icon: "frozen", verb: "Freeze", rest: "Linux mid-command." },
 	{ icon: "transit", verb: "Export", rest: "it as a link." },
 	{ icon: "running", verb: "Resume", rest: "it on another device." },
 ];
@@ -54,7 +54,7 @@ const BEATS = [
  * The README's header, drawn at 2x: the lockup, the tagline and the hero's
  * verbs, beside the pod.
  */
-const HEADER = { width: 1280, height: 500 };
+const HEADER = { width: 1280, height: 560 };
 
 function header(): string {
 	let beats = BEATS.map(
@@ -72,16 +72,16 @@ repeating-linear-gradient(0deg,transparent 0 39px,rgba(143,227,240,.03) 39px 40p
 .stars{position:absolute;inset:0;background:url(/public/brand/stars.svg) center/1280px auto;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent 0 56%,#000 74%);mask-image:linear-gradient(90deg,transparent 0 56%,#000 74%);inset:24px}
 .text{position:absolute;left:72px;top:60px}
 .lockup{display:block;height:48px}
-h1{margin:40px 0 32px;font:600 84px/1 "Chakra Petch",sans-serif;letter-spacing:-.01em}
+h1{margin:36px 0 32px;font:600 84px/1 "Chakra Petch",sans-serif;letter-spacing:-.01em}
 h1 em{font-style:normal;color:#8fe3f0}
 ul{display:grid;grid-template-columns:44px max-content max-content;row-gap:14px;margin:0;padding:0;list-style:none}
 li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;font:600 32px/44px "Chakra Petch",sans-serif}
 li img{width:44px;height:44px;object-fit:contain;object-position:right;align-self:center}
 li img.transit{width:59px;margin-left:-15px}
 li b{padding:0 16px 0 20px;font:500 22px/44px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#8fe3f0}
-.pod{position:absolute;right:80px;top:90px;width:320px;height:320px}.pod svg{width:100%;height:100%}
+.pod{position:absolute;right:80px;top:120px;width:320px;height:320px}.pod svg{width:100%;height:100%}
 </style></head><body><div class="card"><div class="stars"></div>
-<div class="text"><img class="lockup px" src="/public/brand/lockup.svg" alt=""><h1>A real VM <em>in a tab.</em></h1><ul>${beats}</ul></div>
+<div class="text"><img class="lockup px" src="/public/brand/lockup.svg" alt=""><h1>Freeze it here.<br><em>Wake it there.</em></h1><ul>${beats}</ul></div>
 <div class="pod px">${POD}</div>
 </div></body></html>`;
 }

@@ -108,7 +108,7 @@ describe("web worker", () => {
 		expect(meta(room, "og:image")).toBe(`${base}/og/room.png`);
 
 		let home = await (await mf.dispatchFetch(`${base}/`)).text();
-		expect(meta(home, "og:title")).toBe("A real VM in a tab");
+		expect(meta(home, "og:title")).toBe("Freeze it here. Wake it there.");
 		expect(meta(home, "og:image")).toBe("https://cryosleep.dev/og/site.png");
 	});
 

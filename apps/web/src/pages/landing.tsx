@@ -89,7 +89,7 @@ const PACKAGES: Package[] = [
 ];
 
 const BEATS = [
-	{ icon: "frozen", verb: "Freeze", rest: "it mid-command." },
+	{ icon: "frozen", verb: "Freeze", rest: "Linux mid-command." },
 	{ icon: "transit", verb: "Export", rest: "it as a link." },
 	{ icon: "running", verb: "Resume", rest: "it on another device." },
 ];
@@ -234,11 +234,9 @@ export function Landing() {
 		<main class="shell">
 			<section class="hero">
 				<div class="pitch">
-					<span class="label reveal">
-						Linux kernel · WebAssembly · no install
-					</span>
+					<span class="label reveal">Real Linux · in a tab · no install</span>
 					<h1 class="reveal">
-						A real VM <em>in a tab.</em>
+						Freeze it here. <em>Wake it there.</em>
 					</h1>
 					<ul class="beats reveal">
 						<For each={BEATS}>

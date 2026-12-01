@@ -1,16 +1,16 @@
 <div align="center">
-  <img src="brand/readme-header.png" alt="cryosleep: a real VM in a tab. Freeze it mid-command. Export it as a link. Resume it on another device." width="640" />
+  <img src="brand/readme-header.png" alt="cryosleep: freeze it here, wake it there. Freeze Linux mid-command. Export it as a link. Resume it on another device." width="640" />
 </div>
 
 # cryosleep
 
-> A real VM in a tab.
+> Freeze it here. Wake it there.
 
 cryosleep boots a real Linux machine in your browser (or Node), then lets you freeze it _mid-whatever_ into an encrypted pod. Send the pod as a link, move it to another device, or put a crew on the same machine. It's all built on [unkernel](https://github.com/pithings/unkernel), a real Linux kernel compiled to WebAssembly.
 
 - **Real Linux:** Alpine or Debian, unmodified. Your shell, your processes, your files.
 - **Freeze anything:** a pod is the whole machine, sealed with [age](https://age-encryption.org) in your tab. The key rides in the link's `#fragment`, so the server only ever stores ciphertext.
-- **Small:** an idle Alpine pod is ~6 MB.
+- **Small:** an idle Alpine pod is ~5 MB.
 - **No servers to babysit:** machines run on the people using them. The API just stores pods and introduces peers.
 
 ## The crew
