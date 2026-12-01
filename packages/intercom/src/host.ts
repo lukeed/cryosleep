@@ -150,6 +150,27 @@ function answer(b: Uint8Array, i: number): number {
 	return 0;
 }
 
+/**
+ * `bytes` with each cursor position report for row 1 written as row 01, which
+ * means the same. busybox reads "ESC [ 1 ; 5 R" as the start of its Ctrl-Right
+ * key ("ESC [ 1 ; 5 C"), then drops up to 10 bytes typed after it.
+ */
+function unambiguous(bytes: Uint8Array): Uint8Array {
+	let out: number[] = [];
+	for (let i = 0; i < bytes.length;) {
+		let n = answer(bytes, i);
+		let row1 =
+			bytes[i + 1] === 0x5b && bytes[i + 2] === 0x31 && bytes[i + 3] === 0x3b;
+		if (n && row1 && bytes[i + n - 1] === 0x52) {
+			out.push(ESC, 0x5b, 0x30, ...bytes.subarray(i + 2, i + n));
+			i += n;
+		} else {
+			out.push(bytes[i++]!);
+		}
+	}
+	return Uint8Array.from(out);
+}
+
 /** `bytes` without the sequences `match` finds. */
 function without(
 	bytes: Uint8Array,
@@ -430,7 +451,7 @@ export function host(vm: Machine, options: Options = {}): Host {
 				s.fresh = false;
 				typed(s, v.name);
 			}
-			let sent = answers ? f.payload.slice() : keys;
+			let sent = answers ? unambiguous(f.payload) : keys;
 			if (sent.length) await s.pty.write(sent);
 			return;
 		}

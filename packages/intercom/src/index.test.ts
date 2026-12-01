@@ -139,6 +139,20 @@ describe("intercom", () => {
 		expect(text).not.toContain("^[[5;9R");
 	});
 
+	test("keys typed right after the cursor answer for row 1 reach the shell", async () => {
+		let h = intercom.host(await machine());
+		let c = await viewer(h, "ripley");
+		let t = await c.open({ cols: 80, rows: 24 });
+		let seen = reader(t);
+		await seen(/\x1b\[6n/);
+		t.write("\x1b[1;5R");
+		t.write("echo first-keys-$((6*7))\r");
+		await seen(/first-keys-42\r\n[\s\S]*\x1b\[6n/);
+		t.write("\x1b[1;3R");
+		t.write("echo again-keys-$((7*7))\r");
+		await seen(/again-keys-49\r\n/);
+	});
+
 	test("a resumed session drops the shell's old terminal questions until someone types", async () => {
 		let out!: ReadableStreamDefaultController<Uint8Array>;
 		let encoder = new TextEncoder();
