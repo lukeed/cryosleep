@@ -9,7 +9,7 @@ It goes through a link (via [blackbox](https://cryosleep.dev/docs/blackbox/)) or
 - `send` & `receive` for links; `transmit` & `accept` for channels
 - Only one copy runs: the machine stops where it left
 - Retries a snapshot while terminal data is still in flight
-- A machine that had a network thaws offline unless you give it one
+- A machine that had a network restores offline unless you give it one
 
 ## Install
 

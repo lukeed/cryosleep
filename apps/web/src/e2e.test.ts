@@ -437,7 +437,7 @@ describe("web", () => {
 
 			let b = await signedIn(link);
 			await b
-				.getByText("A machine always thaws with network disabled.")
+				.getByText("A machine always restores with network disabled.")
 				.waitFor();
 			await b.getByRole("button", { name: "Restore", exact: true }).click();
 			await screen(b, /⇒/);

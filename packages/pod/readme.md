@@ -4,7 +4,7 @@
 
 A pod is a whole [unkernel](https://github.com/pithings/unkernel) machine, frozen _mid-whatever_: memory, processes, terminals, all of it. It's gzipped & sealed with an [age](https://age-encryption.org) key, so without the key it's just noise.
 
-Thaw it anywhere unkernel runs and the machine picks up from the same instruction. A loop that was counting keeps counting :tada:
+Restore it anywhere unkernel runs and the machine picks up from the same instruction. A loop that was counting keeps counting :tada:
 
 - One file: snapshot + a tiny manifest (kernel, distro, memory, CPUs, terminal sessions)
 - Encrypted with age; keys are safe to drop in a URL `#fragment`
@@ -35,13 +35,13 @@ let opened = await pod.open(sealed.stream, sealed.key);
 let again = await createKernel({ restore: opened.snapshot });
 ```
 
-> **Note:** A pod resumes only on the exact unkernel build that made it. Pin `unkernel` to an exact version, everywhere your pods thaw. `pod.mismatch(manifest)` says what's off.
+> **Note:** A pod resumes only on the exact unkernel build that made it. Pin `unkernel` to an exact version, everywhere your pods restore. `pod.mismatch(manifest)` says what's off.
 
 ## API
 
 `create`, `seal`, `open`, `key`, `describe`, and `mismatch`. They're all documented at **[cryosleep.dev/docs/pod](https://cryosleep.dev/docs/pod/)**.
 
-Want to see one thaw? [Here's a counter that kept counting](https://cryosleep.dev/d/pod).
+Want to see one restore? [Here's a counter that kept counting](https://cryosleep.dev/d/pod).
 
 ## License
 

@@ -13,7 +13,7 @@ Boot a machine in your terminal:
 npx cryosleep run
 ```
 
-Detach with `Ctrl-]`. To get a link that anyone can thaw, freeze the machine when you detach:
+Detach with `Ctrl-]`. To get a link that anyone can restore, freeze the machine when you detach:
 
 ```sh
 npx cryosleep run --share
@@ -62,7 +62,7 @@ To share a pod as a link in one step, see [blackbox](/docs/blackbox/).
 
 ## Pin unkernel
 
-A pod resumes only on the unkernel build that froze it. unkernel publishes often, so pin an exact version, and keep the same version wherever your pods thaw:
+A pod resumes only on the unkernel build that froze it. unkernel publishes often, so pin an exact version, and keep the same version wherever your pods restore:
 
 ```json [package.json]
 {

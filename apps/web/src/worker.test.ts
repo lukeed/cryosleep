@@ -96,7 +96,7 @@ describe("web worker", () => {
 		);
 
 		let room = await (await mf.dispatchFetch(`${base}/r`)).text();
-		expect(meta(room, "og:title")).toBe("You are invited aboard");
+		expect(meta(room, "og:title")).toBe("You are invited to a machine");
 		expect(meta(room, "og:image")).toBe(`${base}/og/room.png`);
 
 		let home = await (await mf.dispatchFetch(`${base}/`)).text();
@@ -151,7 +151,7 @@ describe("web worker", () => {
 		);
 
 		let page = await (await mf.dispatchFetch(`${base}/d/blackbox`)).text();
-		expect(meta(page, "og:title")).toBe("A demo machine, ready to thaw");
+		expect(meta(page, "og:title")).toBe("A demo machine, ready to restore");
 		let crew = await (await mf.dispatchFetch(`${base}/d/crew`)).text();
 		expect(meta(crew, "og:title")).toBe("Two seats, one machine");
 	});

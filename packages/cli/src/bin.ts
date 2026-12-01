@@ -13,7 +13,7 @@ import type { KernelInstance } from "unkernel";
 const HELP = `
   Usage
     cryosleep run [options]       Boot a machine here and attach to it
-    cryosleep open <link>         Thaw a shared machine here and attach to it
+    cryosleep open <link>         Restore a shared machine here and attach to it
     cryosleep login               Sign in with GitHub
     cryosleep logout              Forget the sign-in
 
@@ -23,7 +23,7 @@ const HELP = `
     -s, --share      run: freeze the machine into a link when you detach
     -x, --exec       open: run one command instead of attaching, then exit
         --offline    run: boot without network
-        --net        open: give the thawed machine network (off by default: a stranger's pod could reach your LAN)
+        --net        open: give the restored machine network (off by default: a stranger's pod could reach your LAN)
         --api        API origin  (default https://api.cryosleep.dev)
     -v, --version    Displays current version
     -h, --help       Displays this message

@@ -7,7 +7,7 @@ order: 1
 
 A cryosleep machine is a real Linux kernel, compiled to WebAssembly by [unkernel](https://github.com/pithings/unkernel). It boots in a browser tab, in Node, or in Bun, with no install and no server that runs it for you.
 
-A running machine can freeze into a **pod**: one encrypted file that holds its memory, its processes, and its terminals. The pod thaws anywhere the same unkernel build runs, and the machine carries on from the same instruction. A program that was counting keeps counting.
+A running machine can freeze into a **pod**: one encrypted file that holds its memory, its processes, and its terminals. The pod restores anywhere the same unkernel build runs, and the machine carries on from the same instruction. A program that was counting keeps counting.
 
 [cryosleep.dev](/) is built from these packages. Each one does one job, and you can use each one on its own.
 
@@ -22,11 +22,11 @@ A running machine can freeze into a **pod**: one encrypted file that holds its m
 | [`@cryosleep/bridge`](/docs/bridge/)       | Puts several people at one machine, peer to peer, and passes the machine between them. |
 | [`@cryosleep/preflight`](/docs/preflight/) | Gives each pull request a running machine with the branch already built.               |
 | [`@cryosleep/wisp`](/docs/wisp/)           | Gives a machine in a browser TCP and UDP, over one WebSocket.                          |
-| [`cryosleep`](/docs/cli/)                  | The command line: boot, freeze, and thaw machines in your own terminal.                |
+| [`cryosleep`](/docs/cli/)                  | The command line: boot, freeze, and restore machines in your own terminal.             |
 
 ## How they fit together
 
-- **pod** is the file format. Every other package that freezes or thaws a machine uses it.
+- **pod** is the file format. Every other package that freezes or restores a machine uses it.
 - **blackbox** stores pods behind links. **shuttle** uses blackbox to move a machine through a link, or a pod over a direct channel.
 - **intercom** shares terminals. **bridge** connects people with WebRTC and runs intercom and shuttle over those connections.
 - **preflight** uses pod and blackbox in CI. **wisp** gives a machine its network.

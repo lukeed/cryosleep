@@ -11,7 +11,7 @@ npm install @cryosleep/pod
 
 A pod holds an unkernel snapshot and a small manifest: the unkernel version, the distro, memory, CPUs, and the terminal sessions to attach to after a restore. `seal` compresses it with gzip and encrypts it with an [age](https://age-encryption.org) key. Without the key, a pod is random bytes.
 
-<a class="demo-link" href="/d/pod"><span class="badge">demo</span><span>A machine frozen while a counter ran. It thaws and keeps counting.&nbsp;→</span></a>
+<a class="demo-link" href="/d/pod"><span class="badge">demo</span><span>A machine frozen while a counter ran. It restores and keeps counting.&nbsp;→</span></a>
 
 ## Freeze and seal
 

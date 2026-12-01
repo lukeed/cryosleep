@@ -72,7 +72,7 @@ const CARDS: { pattern: RegExp; card: Card }[] = [
 		pattern: /^\/b\/[\w-]+$/,
 		card: {
 			title: "Someone sent you a machine",
-			description: "It thaws in your browser, exactly as it was frozen.",
+			description: "Restore it in your browser, mid-command.",
 			image: "/og/pod.png",
 		},
 	},
@@ -87,16 +87,16 @@ const CARDS: { pattern: RegExp; card: Card }[] = [
 	{
 		pattern: /^\/d\/[a-z]+$/,
 		card: {
-			title: "A demo machine, ready to thaw",
-			description: "It thaws in your browser, mid-command. No install.",
+			title: "A demo machine, ready to restore",
+			description: "It restores in your browser, mid-command. No install.",
 			image: "/og/pod.png",
 		},
 	},
 	{
 		pattern: /^\/r$/,
 		card: {
-			title: "You are invited aboard",
-			description: "Share a running machine's terminals, live, peer to peer.",
+			title: "You are invited to a machine",
+			description: "Use its terminals with everyone on it, live, peer to peer.",
 			image: "/og/room.png",
 		},
 	},

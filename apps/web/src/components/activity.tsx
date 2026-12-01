@@ -139,7 +139,8 @@ export function Drawer(props: {
 			return props.origin === "link"
 				? "It was frozen without a network, so it stays offline."
 				: "It started without a network. Sign in before you start one to get it.";
-		if (!props.signedIn) return "Sign in before you thaw to give it a network.";
+		if (!props.signedIn)
+			return "Sign in before you restore it to give it a network.";
 		return on()
 			? "Counts against your 1 GB a day. Turn it off at any time."
 			: "Turn network on to let it reach these. It counts against your 1 GB a day.";

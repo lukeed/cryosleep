@@ -67,4 +67,4 @@ let frozen = await preflight.build({
 
 `build` returns a [pod](/docs/pod/). `prepare` takes the same options plus `token`, and uploads it with [blackbox](/docs/blackbox/). `clean({ repo, pr, token })` deletes the pods of a pull request.
 
-The machine boots from the site's own copy of the distro, so the pod thaws in a browser that reads the same image. Set `web` to your own site to serve your own.
+The machine boots from the site's own copy of the distro, so the pod restores in a browser that reads the same image. Set `web` to your own site to serve your own.

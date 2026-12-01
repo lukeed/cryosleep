@@ -1,6 +1,6 @@
 ---
 title: CLI
-summary: Boot a machine in your own terminal, freeze it into a link, or thaw a link someone sent, with the cryosleep command.
+summary: Boot a machine in your own terminal, freeze it into a link, or restore a link someone sent, with the cryosleep command.
 group: Packages
 order: 8
 ---
@@ -17,12 +17,12 @@ npm install --global cryosleep
 
 ## Commands
 
-| Command                 |                                                 |
-| ----------------------- | ----------------------------------------------- |
-| `cryosleep run`         | Boots a machine here and attaches to it.        |
-| `cryosleep open <link>` | Thaws a shared machine here and attaches to it. |
-| `cryosleep login`       | Signs in with GitHub.                           |
-| `cryosleep logout`      | Forgets the sign-in.                            |
+| Command                 |                                                    |
+| ----------------------- | -------------------------------------------------- |
+| `cryosleep run`         | Boots a machine here and attaches to it.           |
+| `cryosleep open <link>` | Restores a shared machine here and attaches to it. |
+| `cryosleep login`       | Signs in with GitHub.                              |
+| `cryosleep logout`      | Forgets the sign-in.                               |
 
 `Ctrl-]` detaches from the machine.
 
@@ -35,7 +35,7 @@ npm install --global cryosleep
 | `-s`, `--share`  | `run`: freeze the machine into a link when you detach. |                                                            |
 | `-x`, `--exec`   | `open`: run one command, print its output, and exit.   |                                                            |
 | `--offline`      | `run`: boot without a network.                         |                                                            |
-| `--net`          | `open`: give the thawed machine a network.             | Off by default: a stranger's pod could reach your network. |
+| `--net`          | `open`: give the restored machine a network.           | Off by default: a stranger's pod could reach your network. |
 | `--api`          | The API.                                               | Default `https://api.cryosleep.dev`.                       |
 
 ## Examples

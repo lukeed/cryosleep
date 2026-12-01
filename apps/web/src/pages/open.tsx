@@ -99,7 +99,7 @@ function demo(d: demos.Demo & demos.Page, name: string): Source {
 const LINK: Source = {
 	label: "blackbox · frozen machine",
 	heading: "Someone sent you a machine",
-	body: "It thaws in this tab exactly as it was frozen: files, running programs and terminals. Nothing is installed on your computer.",
+	body: "It restores in this tab exactly as it was frozen: files, running programs and terminals. Nothing is installed on your computer.",
 	from: "link",
 	load: (progress) => blackbox.open(location.href, { api: API, progress }),
 };
@@ -275,9 +275,9 @@ export function Open() {
 						</Show>
 						<Show when={runs} fallback={<Unsupported />}>
 							<p class="consequence">
-								A machine always thaws with network disabled.
+								A machine always restores with network disabled.
 								<br />
-								You may enable network after thawing, if desired.
+								You may enable network after restoring, if desired.
 							</p>
 						</Show>
 						<Show when={progress() !== undefined}>

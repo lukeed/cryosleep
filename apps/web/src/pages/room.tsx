@@ -123,7 +123,7 @@ export function Room() {
 					flush();
 					setClient(c);
 					setStage(undefined);
-					setStatus("aboard");
+					setStatus("watching");
 				},
 			});
 			if (!r.host())
@@ -166,7 +166,8 @@ export function Room() {
 									status={
 										<span class="status">
 											<span class="led" data-state="running" />
-											<strong>{status()}</strong> · {peers().length + 1} aboard
+											<strong>{status()}</strong> · {peers().length + 1} in the
+											room
 										</span>
 									}
 									below={
@@ -216,8 +217,8 @@ export function Room() {
 			<Match when={true}>
 				<main class="shell center">
 					<section class="card panel">
-						<span class="label">bridge · crew invite</span>
-						<h2>You are invited aboard</h2>
+						<span class="label">bridge · invite</span>
+						<h2>You are invited to a machine</h2>
 						<p>
 							The machine runs in the host's browser. You share its terminals,
 							peer to peer. The host can hand the machine to you.
