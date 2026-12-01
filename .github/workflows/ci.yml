@@ -6,6 +6,8 @@ on:
       - "*.md"
     branches:
       - main
+    tags:
+      - "v[0-9]*"
   pull_request:
     paths-ignore:
       - "*.md"
@@ -85,3 +87,83 @@ jobs:
           VITE_TURNSTILE_SITE: ${{ vars.TURNSTILE_SITE }}
           VITE_ANALYTICS: "1"
       - run: bun deploy.ts ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
+
+  # https://docs.npmjs.com/trusted-publishers
+  publish:
+    name: Publish
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          cache: false
+
+      - name: Check versions
+        run: |
+          for file in packages/*/package.json; do
+            version=$(jq -r .version "$file")
+            if [ "v$version" != "$TAG" ]; then
+              echo "::error file=$file::version $version doesn't match the tag $TAG"
+              exit 1
+            fi
+          done
+          if [ ! -f "apps/docs/content/releases/$TAG.md" ]; then
+            echo "::error::apps/docs/content/releases/$TAG.md is missing; write the release notes there"
+            exit 1
+          fi
+
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+
+      # bun pack swaps each workspace:* range for the version it points to.
+      - name: Pack
+        run: |
+          mkdir -p dist
+          for dir in packages/*/; do
+            (cd "$dir" && bun pm pack --quiet --destination "$GITHUB_WORKSPACE/dist")
+          done
+
+      # A prerelease goes out under its identifier: v1.0.0-rc.1 as rc.
+      - name: Publish → npm
+        run: |
+          case $TAG in
+          *-*) pre=${TAG#*-}; tag=${pre%%.*} ;;
+          *) tag=latest ;;
+          esac
+          for file in packages/*/package.json; do
+            name=$(jq -r .name "$file")
+            code=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/${TAG#v}")
+            case $code in
+            200) echo "$name@${TAG#v} is on npm already"; continue ;;
+            404) ;;
+            *) echo "::error::could not read $name from npm: HTTP $code"; exit 1 ;;
+            esac
+            npm publish "dist/$(echo "${name#@}" | tr / -)-${TAG#v}.tgz" --provenance --access public --tag "$tag"
+          done
+
+      # The notes are the release page of the docs, without its frontmatter, with links to the site.
+      - name: GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk 'n >= 2 { print } /^---$/ && n < 2 { n++ }' "apps/docs/content/releases/$TAG.md" \
+            | sed -E 's#\]\(/#](https://cryosleep.dev/#g' > notes.md
+          flags=()
+          case $TAG in *-*) flags=(--prerelease) ;; esac
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md "${flags[@]}"
+          fi

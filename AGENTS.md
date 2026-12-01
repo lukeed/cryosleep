@@ -50,7 +50,7 @@ The web app is Solid 2.0. `onSettled` returns its cleanup function (`onCleanup` 
 
 ## Docs
 
-`apps/docs` is a [bongo](https://bongo.build) site, served at `cryosleep.dev/docs/`: one page per package in `content/`, plus an intro and a quick start. `$site.url` ends in `/docs/`, so every link and asset path starts with `/docs/`. `bun run --cwd apps/web build` builds it and copies it into the web app's `dist/docs/`, so the web worker serves it as static assets. `bun run --cwd apps/docs dev` serves it alone while you write.
+`apps/docs` is a [bongo](https://bongo.build) site, served at `cryosleep.dev/docs/`: one page per package in `content/`, plus an intro, a quick start, and the release notes (see Release). `$site.url` ends in `/docs/`, so every link and asset path starts with `/docs/`. `bun run --cwd apps/web build` builds it and copies it into the web app's `dist/docs/`, so the web worker serves it as static assets. `bun run --cwd apps/docs dev` serves it alone while you write.
 
 Write the docs in plain technical English, the same as bongo's own. A package page starts with its install command, what it does, and its demo link, then its API. When a package's API changes, change its page in the same commit.
 
@@ -65,6 +65,16 @@ Write the docs in plain technical English, the same as bongo's own. A package pa
 ## Analytics
 
 The web app counts page views and eight custom events with [crowne](https://crowne.io): `thaw`, `share`, `invite`, `join`, `move`, `network:on`, `network:off` and `login` (`apps/web/src/lib/analytics.ts`). Props never carry a pod's id, link or key. Only the deploy build turns it on (`VITE_ANALYTICS=1`). The browser posts to `/e` on cryosleep.dev, and the web worker forwards to crowne with the `CROWNE_KEY` secret (a key with `events:write`) for the site in the `CROWNE_SITE` var. Without both, the worker drops events with a 204.
+
+## Release
+
+A `v*` tag publishes every package in `packages/` to npm at that one version, with npm trusted publishing: the `publish` job in `.github/workflows/ci.yml` runs after Verify passes on the tag. To release:
+
+1. Set `version` in every `packages/*/package.json` to the new version.
+2. Write the notes in `apps/docs/content/releases/v<version>.md`, with `title` (the tag), `summary`, `group: Releases` and `date`. A `date` after the build makes the page a draft. The GitHub release gets the page's body, with its site links made absolute.
+3. Commit, then tag `v<version>` and push the commit and the tag.
+
+Done when the job is green and npm has every package at the new version. A prerelease (`v1.0.0-rc.1`) publishes under its identifier (`rc`) as the dist-tag, and its GitHub release is a prerelease. A rerun skips each package npm already has at that version. `bun pm pack` changes each `workspace:*` range to the exact version. Each package's trusted publisher on npmjs.com names `lukeed/cryosleep` and `ci.yml`. npm accepts a trusted publisher only for a package that exists, so a new package needs one manual publish first.
 
 ## Deploy
 
