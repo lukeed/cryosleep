@@ -4,6 +4,13 @@
 	"type": "module",
 	"description": "Share terminals of a running unkernel machine over any message channel",
 	"license": "MIT",
+	"keywords": [
+		"unkernel",
+		"linux",
+		"vm",
+		"terminal",
+		"pty"
+	],
 	"author": {
 		"name": "Luke Edwards",
 		"email": "luke.edwards05@gmail.com",

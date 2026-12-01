@@ -4,6 +4,14 @@
 	"type": "module",
 	"description": "One Linux machine, many people at the keyboard: shared terminals over WebRTC",
 	"license": "MIT",
+	"keywords": [
+		"unkernel",
+		"linux",
+		"vm",
+		"terminal",
+		"multiplayer",
+		"webrtc"
+	],
 	"author": {
 		"name": "Luke Edwards",
 		"email": "luke.edwards05@gmail.com",

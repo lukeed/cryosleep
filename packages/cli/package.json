@@ -4,6 +4,14 @@
 	"type": "module",
 	"description": "Freeze a running Linux machine into a link, and thaw one in your terminal",
 	"license": "MIT",
+	"keywords": [
+		"unkernel",
+		"linux",
+		"vm",
+		"snapshot",
+		"cli",
+		"terminal"
+	],
 	"author": {
 		"name": "Luke Edwards",
 		"email": "luke.edwards05@gmail.com",

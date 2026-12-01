@@ -4,6 +4,14 @@
 	"type": "module",
 	"description": "Give every pull request a running machine with the branch already built",
 	"license": "MIT",
+	"keywords": [
+		"unkernel",
+		"linux",
+		"vm",
+		"github",
+		"pull-request",
+		"preview"
+	],
 	"author": {
 		"name": "Luke Edwards",
 		"email": "luke.edwards05@gmail.com",

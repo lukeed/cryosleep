@@ -4,6 +4,13 @@
 	"type": "module",
 	"description": "Move a running Linux machine between devices",
 	"license": "MIT",
+	"keywords": [
+		"unkernel",
+		"linux",
+		"vm",
+		"migration",
+		"handoff"
+	],
 	"author": {
 		"name": "Luke Edwards",
 		"email": "luke.edwards05@gmail.com",

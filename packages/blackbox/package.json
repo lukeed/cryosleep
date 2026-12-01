@@ -4,6 +4,14 @@
 	"type": "module",
 	"description": "Share a frozen Linux machine as a link, and open one",
 	"license": "MIT",
+	"keywords": [
+		"unkernel",
+		"linux",
+		"vm",
+		"snapshot",
+		"share",
+		"link"
+	],
 	"author": {
 		"name": "Luke Edwards",
 		"email": "luke.edwards05@gmail.com",
