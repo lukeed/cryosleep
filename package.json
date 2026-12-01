@@ -1,6 +1,5 @@
 {
 	"private": true,
-	"name": "cryosleep-monorepo",
 	"type": "module",
 	"workspaces": [
 		"packages/*",
