@@ -54,7 +54,7 @@ const BEATS = [
  * The README's header, drawn at 2x: the lockup, the tagline and the hero's
  * verbs, beside the pod.
  */
-const HEADER = { width: 1280, height: 440 };
+const HEADER = { width: 1280, height: 500 };
 
 function header(): string {
 	let beats = BEATS.map(
@@ -69,17 +69,17 @@ function header(): string {
 background:radial-gradient(700px 420px at 82% 30%,rgba(143,227,240,.12),transparent 60%),radial-gradient(600px 400px at -5% 120%,rgba(255,181,71,.06),transparent 60%),
 repeating-linear-gradient(0deg,transparent 0 39px,rgba(143,227,240,.03) 39px 40px),repeating-linear-gradient(90deg,transparent 0 39px,rgba(143,227,240,.03) 39px 40px),#071216}
 .px{image-rendering:pixelated}
-.stars{position:absolute;inset:0;background:url(/public/brand/stars.svg) center/1280px auto;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent 0 52%,#000 72%);mask-image:linear-gradient(90deg,transparent 0 52%,#000 72%)}
-.text{position:absolute;left:72px;top:64px}
-.lockup{display:block;height:36px}
-h1{margin:44px 0 30px;font:600 64px/1 "Chakra Petch",sans-serif;letter-spacing:-.01em}
+.stars{position:absolute;inset:0;background:url(/public/brand/stars.svg) center/1280px auto;opacity:.5;-webkit-mask-image:linear-gradient(90deg,transparent 0 56%,#000 74%);mask-image:linear-gradient(90deg,transparent 0 56%,#000 74%);inset:24px}
+.text{position:absolute;left:72px;top:60px}
+.lockup{display:block;height:48px}
+h1{margin:40px 0 32px;font:600 84px/1 "Chakra Petch",sans-serif;letter-spacing:-.01em}
 h1 em{font-style:normal;color:#8fe3f0}
-ul{display:grid;grid-template-columns:32px max-content max-content;row-gap:12px;margin:0;padding:0;list-style:none}
-li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;font:600 22px/32px "Chakra Petch",sans-serif}
-li img{width:32px;height:32px;object-fit:contain;object-position:right;align-self:center}
-li img.transit{width:43px;margin-left:-11px}
-li b{padding:0 12px 0 16px;font:500 14px/32px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#8fe3f0}
-.pod{position:absolute;right:96px;top:70px;width:300px;height:300px}.pod svg{width:100%;height:100%}
+ul{display:grid;grid-template-columns:44px max-content max-content;row-gap:14px;margin:0;padding:0;list-style:none}
+li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;font:600 32px/44px "Chakra Petch",sans-serif}
+li img{width:44px;height:44px;object-fit:contain;object-position:right;align-self:center}
+li img.transit{width:59px;margin-left:-15px}
+li b{padding:0 16px 0 20px;font:500 22px/44px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:#8fe3f0}
+.pod{position:absolute;right:80px;top:90px;width:320px;height:320px}.pod svg{width:100%;height:100%}
 </style></head><body><div class="card"><div class="stars"></div>
 <div class="text"><img class="lockup px" src="/public/brand/lockup.svg" alt=""><h1>A real VM <em>in a tab.</em></h1><ul>${beats}</ul></div>
 <div class="pod px">${POD}</div>
