@@ -171,7 +171,7 @@ a {
 	color: var(--ice);
 }
 
-.group a[aria-current="page"] {
+.group a[aria-current] {
 	border-left-color: var(--frost);
 	color: var(--ice);
 }
@@ -185,6 +185,15 @@ h1 {
 	margin: 0;
 	font: 600 40px/1.1 var(--display);
 	color: var(--ice);
+}
+
+.released {
+	display: block;
+	margin-bottom: 14px;
+	font: 500 11px/1 var(--mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--frost-dim);
 }
 
 .lead {
@@ -381,6 +390,57 @@ h1 {
 	font: 600 10px/1.2 var(--mono);
 	letter-spacing: 0.14em;
 	text-transform: uppercase;
+}
+
+.prose .releases {
+	display: grid;
+	gap: 12px;
+	margin: 24px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.prose .releases li {
+	margin: 0;
+}
+
+.prose .releases a {
+	display: grid;
+	gap: 6px;
+	padding: 16px 18px;
+	border: 1px solid var(--line);
+	background: var(--hull-2);
+	color: var(--text);
+	text-decoration: none;
+}
+
+.prose .releases a:hover {
+	border-color: var(--frost-dim);
+}
+
+.release-top {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.release-top b {
+	font: 600 20px/1.2 var(--display);
+	color: var(--ice);
+}
+
+.release-top time {
+	flex: none;
+	font: 500 11px/1 var(--mono);
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--muted);
+}
+
+.release-summary {
+	font-size: 15px;
+	color: var(--muted);
 }
 
 .pager {

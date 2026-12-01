@@ -1,0 +1,32 @@
+---
+title: Releases
+summary: What changed in each release of the cryosleep packages, newest first.
+group: Start
+order: 3
+---
+
+{{#var releases = $utils.releases($pages)}}
+<p>Every package ships in each release, and they share one version.</p>
+{{#if releases.length}}
+	<ol class="releases">
+		{{#each releases as release}}
+			<li>
+				<a href="{{ release.path }}">
+					<span class="release-top"><b>{{ release.title }}</b><time
+							datetime="{{
+								$utils.date.format(release.params.date).slice(0, 10)
+							}}"
+						>{{
+							$utils.date.format(release.params.date, {
+								dateStyle: "medium",
+								timeZone: "UTC",
+							})
+						}}</time></span>
+					<span class="release-summary">{{ release.summary }}</span>
+				</a>
+			</li>
+		{{/each}}
+	</ol>
+{{#else}}
+	<p>No release yet.</p>
+{{/if}}
