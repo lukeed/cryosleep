@@ -66,6 +66,10 @@ beforeAll(async () => {
 	base = String(await mf.ready).replace(/\/$/, "");
 	let bucket = await mf.getR2Bucket("DISTROS");
 	await bucket.put(
+		"0.2.0-261127-3b71fa5/alpine.erofs",
+		Uint8Array.from({ length: 64 }, () => 7),
+	);
+	await bucket.put(
 		"alpine.erofs",
 		Uint8Array.from({ length: 4096 }, (_, i) => i % 256),
 	);
@@ -113,6 +117,16 @@ describe("web worker", () => {
 		expect([...new Uint8Array(await part.arrayBuffer())].slice(0, 3)).toEqual([
 			100, 101, 102,
 		]);
+
+		let versioned = await mf.dispatchFetch(
+			`${base}/distros/0.2.0-261127-3b71fa5/alpine.erofs`,
+			{ headers: { range: "bytes=0-9" } },
+		);
+		expect(versioned.status).toBe(206);
+		expect([...new Uint8Array(await versioned.arrayBuffer())][0]).toBe(7);
+		expect(
+			(await mf.dispatchFetch(`${base}/distros/0.9.9-x/alpine.erofs`)).status,
+		).toBe(404);
 
 		let local = await mf.dispatchFetch(`${base}/distros/local.erofs`);
 		expect(local.status).toBe(200);

@@ -55,7 +55,12 @@ async function scrubbed(request: Request): Promise<Request | undefined> {
 	return new Request(request, { body: JSON.stringify(clean) });
 }
 
-const DISTRO = /^\/distros\/([a-z0-9]+\.(?:erofs|ext4))$/;
+/**
+ * A distro image, under the unkernel version whose release it came from (or at
+ * the top, as before versions).
+ */
+const DISTRO =
+	/^\/distros\/((?:\d+\.\d+\.\d+-[\w.-]+\/)?[a-z0-9]+\.(?:erofs|ext4))$/;
 /** A demo pod; its name carries a hash of its bytes, so it never changes. */
 const DEMO = /^\/demos\/([a-z]+-[0-9a-f]{16}\.pod)$/;
 const HOUR = "public, max-age=3600, must-revalidate";
