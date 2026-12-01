@@ -1,6 +1,6 @@
 {
 	"name": "@cryosleep/preflight",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"type": "module",
 	"description": "Give every pull request a running machine with the branch already built",
 	"license": "MIT",

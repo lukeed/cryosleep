@@ -1,6 +1,6 @@
 {
 	"name": "@cryosleep/bridge",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"type": "module",
 	"description": "One Linux machine, many people at the keyboard: shared terminals over WebRTC",
 	"license": "MIT",

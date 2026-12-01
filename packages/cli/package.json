@@ -1,6 +1,6 @@
 {
 	"name": "cryosleep",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"type": "module",
 	"description": "Freeze a running Linux machine into a link, and thaw one in your terminal",
 	"license": "MIT",

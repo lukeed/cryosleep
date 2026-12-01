@@ -1,6 +1,6 @@
 {
 	"name": "@cryosleep/wisp",
-	"version": "0.1.1",
+	"version": "0.1.2",
 	"type": "module",
 	"description": "A Wisp v2 client and server, with v1 fallback, for browsers, Bun, Node and Cloudflare Workers",
 	"license": "MIT",
