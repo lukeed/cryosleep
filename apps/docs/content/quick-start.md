@@ -67,7 +67,7 @@ A pod resumes only on the unkernel build that froze it. unkernel publishes often
 ```json [package.json]
 {
 	"dependencies": {
-		"unkernel": "0.2.0-261127-3b71fa5"
+		"unkernel": "0.3.0-261130-3ef745b"
 	}
 }
 ```

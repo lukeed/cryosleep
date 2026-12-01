@@ -7,6 +7,7 @@ import image from "../distro.json";
 import * as auth from "./auth";
 import { DISTROS, DOH, KERNEL, TCP } from "./config";
 import * as activity from "./activity";
+import * as engines from "./engines";
 import * as net from "./net";
 
 import type { Hosted } from "@cryosleep/bridge";
@@ -19,6 +20,10 @@ export type Local = {
 	vm: Hosted;
 	host: Host;
 	client: Client;
+	/** The unkernel version the machine runs: what a pod of it records. */
+	unkernel: string;
+	/** The distro it booted, as a pod of it records it. */
+	distro: Manifest.Distro;
 };
 
 /**
@@ -73,7 +78,10 @@ export type Booted = { vm: KernelInstance; activity: Activity | undefined };
  * @example
  * 	let { device, activity } = machine.network(false);
  */
-export function network(allowed: boolean): {
+export function network(
+	allowed: boolean,
+	Stack: engines.Sdk["NetStack"] = NetStack,
+): {
 	device: NetStack;
 	activity: Activity;
 } {
@@ -88,7 +96,7 @@ export function network(allowed: boolean): {
 	});
 	cut = () => backend.close?.();
 	return {
-		device: new NetStack({ backend, hostLoopback: true }),
+		device: new Stack({ backend, hostLoopback: true }),
 		activity: log,
 	};
 }
@@ -117,25 +125,42 @@ export async function boot(
 }
 
 /**
- * Resumes a pod in this tab, reading its distro from this site: a pod never
- * fetches the URL it recorded. Pass `kernel` to compile it while the pod
- * downloads.
+ * Resumes a pod in this tab on the unkernel build that froze it, reading its
+ * distro from this site: a pod never fetches the URL it recorded. Pass `kernel`
+ * to compile the current build's kernel while the pod downloads; `net` builds
+ * the network device with the pod's own build.
  *
  * @example
  * 	let vm = await machine.resume(p);
  */
 export async function resume(
 	p: Pod,
-	options: { net?: NetDevice; kernel?: Promise<WebAssembly.Module> } = {},
+	options: {
+		net?: (Stack: engines.Sdk["NetStack"]) => NetDevice;
+		kernel?: Promise<WebAssembly.Module>;
+	} = {},
 ): Promise<KernelInstance> {
 	let name = p.manifest.distro?.name;
 	if (name !== undefined && !DISTROS.some((d) => d === name))
-		throw new Error(`This machine runs ${name}, which this site cannot thaw.`);
+		throw new Error(
+			`This machine runs ${name}, which this site cannot restore.`,
+		);
+	let version = p.manifest.kernel.unkernel;
+	let built = engines.engine(version);
+	if (!built)
+		throw new Error(
+			`This machine was frozen on unkernel ${version}, which this site no longer keeps. A link lasts at most 30 days, so it may also have melted.`,
+		);
+	let sdk = await built.sdk();
+	let kernel =
+		built === engines.CURRENT && options.kernel
+			? await options.kernel
+			: await WebAssembly.compileStreaming(fetch(built.kernel));
 	return shuttle.resume(p, {
-		kernel: await (options.kernel ??
-			WebAssembly.compileStreaming(fetch(KERNEL))),
-		distro: name ? `/distros/${name}.erofs` : undefined,
-		net: options.net,
+		engine: { version, createKernel: sdk.createKernel as typeof createKernel },
+		kernel,
+		distro: name ? `${built.distros}/${name}.erofs` : undefined,
+		net: options.net?.(sdk.NetStack),
 	});
 }
 
@@ -148,13 +173,29 @@ export async function resume(
  */
 export async function attach(
 	vm: Hosted,
-	options: { host?: Host; name?: string } = {},
+	options: {
+		host?: Host;
+		name?: string;
+		/**
+		 * The unkernel version it runs, when not the current one (a restored or
+		 * handed-over pod).
+		 */
+		unkernel?: string;
+		/** The distro it runs, when it came from a pod. */
+		distro?: Manifest.Distro;
+	} = {},
 ): Promise<Local> {
 	let { host = intercom.host(vm), name = auth.user()?.login ?? "host" } =
 		options;
 	let [a, b] = intercom.pair();
 	host.join(a);
-	return { vm, host, client: await intercom.client(b, { name }) };
+	return {
+		vm,
+		host,
+		client: await intercom.client(b, { name }),
+		unkernel: options.unkernel ?? engines.CURRENT.version,
+		distro: options.distro ?? distro(),
+	};
 }
 
 /** A machine running in this tab, with its terminals and what its network does. */
@@ -174,12 +215,18 @@ export async function thaw(
 	p: Pod,
 	options: { network?: boolean; kernel?: Promise<WebAssembly.Module> } = {},
 ): Promise<Live> {
-	let link =
-		p.snapshot.devices?.network !== undefined
-			? network(options.network ?? false)
-			: undefined;
-	let vm = await resume(p, { kernel: options.kernel, net: link?.device });
-	let local = await attach(vm);
+	let link: ReturnType<typeof network> | undefined;
+	let vm = await resume(p, {
+		kernel: options.kernel,
+		net:
+			p.snapshot.devices?.network !== undefined
+				? (Stack) => (link = network(options.network ?? false, Stack)).device
+				: undefined,
+	});
+	let local = await attach(vm, {
+		unkernel: p.manifest.kernel.unkernel,
+		distro: p.manifest.distro,
+	});
 	await local.host.adopt(p.manifest.sessions);
 	return { local, booted: { vm, activity: link?.activity } };
 }

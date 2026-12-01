@@ -126,7 +126,12 @@ export function Running(props: {
 		bridge.follow(room, {
 			resume: async (p) => (resumed = await machine.resume(p)),
 			async hosting(h) {
-				let local = await machine.attach(h.vm, { host: h.host, name });
+				let local = await machine.attach(h.vm, {
+					host: h.host,
+					name,
+					unkernel: h.unkernel,
+					distro: h.distro,
+				});
 				setHosted({ room, hosting: h });
 				setCrew(undefined);
 				show({ local, booted: { vm: resumed!, activity: undefined } });

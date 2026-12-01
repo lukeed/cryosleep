@@ -92,7 +92,16 @@ function seat(name: string) {
 					}),
 				async hosting(h) {
 					setHosting(h);
-					show((await machine.attach(h.vm, { host: h.host, name })).client);
+					show(
+						(
+							await machine.attach(h.vm, {
+								host: h.host,
+								name,
+								unkernel: h.unkernel,
+								distro: h.distro,
+							})
+						).client,
+					);
 					setStage(undefined);
 					setStatus("host");
 				},
@@ -166,7 +175,8 @@ export function Crew() {
 		);
 		one.setHosting({
 			...bridge.serve(r, vm, local.host),
-			distro: machine.distro(),
+			distro: local.distro,
+			unkernel: local.unkernel,
 		});
 		one.board(r);
 		limits.watch(r);

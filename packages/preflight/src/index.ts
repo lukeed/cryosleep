@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import * as blackbox from "@cryosleep/blackbox";
 import * as shuttle from "@cryosleep/shuttle";
 import { createKernel, directBackend, fetchDistro, nodeFs } from "unkernel";
+import meta from "unkernel/package.json" with { type: "json" };
 
 import type { Shared } from "@cryosleep/blackbox";
 import type { Pod } from "@cryosleep/pod";
@@ -89,7 +90,7 @@ export async function build(options: Build): Promise<Pod> {
 	let entry = index.distros.find((d) => d.name === distro);
 	if (!entry) throw new Error(`No ${distro} in the unkernel release`);
 
-	let url = `${web}/distros/${entry.file}`;
+	let url = `${web}/distros/${meta.version}/${entry.file}`;
 	log(`booting from ${url}`);
 	let vm = await createKernel({
 		distro: url,

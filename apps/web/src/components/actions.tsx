@@ -214,7 +214,8 @@ export function Actions(props: {
 			setShare({ stage: "working", label: "Freezing", progress: null });
 			let p = await shuttle.suspend(props.local.vm, {
 				keep: true,
-				distro: machine.distro(),
+				distro: props.local.distro,
+				unkernel: props.local.unkernel,
 				title: "shared from cryosleep.dev",
 			});
 			let shared = await attempt(check, (creds) =>
@@ -251,7 +252,11 @@ export function Actions(props: {
 					...creds,
 				}),
 			);
-			hosting = bridge.serve(opened, props.local.vm, props.local.host);
+			hosting = {
+				...bridge.serve(opened, props.local.vm, props.local.host),
+				distro: props.local.distro,
+				unkernel: props.local.unkernel,
+			};
 			limits.watch(opened, () => {
 				setRoom(undefined);
 				setInvite(IDLE);
@@ -272,7 +277,8 @@ export function Actions(props: {
 			let sent: Kept | undefined;
 			let failure: unknown;
 			await shuttle.suspend(props.local.vm, {
-				distro: machine.distro(),
+				distro: props.local.distro,
+				unkernel: props.local.unkernel,
 				async hold(p) {
 					try {
 						sent = await attempt(check, (creds) =>
@@ -311,7 +317,7 @@ export function Actions(props: {
 		try {
 			setHanding({ stage: "working", label: "Transferring", progress: null });
 			let data = await bridge.handoff(r, hosting, to.id, {
-				distro: machine.distro(),
+				distro: props.local.distro,
 				progress: (sent, total) =>
 					setHanding({
 						stage: "working",

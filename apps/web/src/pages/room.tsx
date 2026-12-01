@@ -110,6 +110,8 @@ export function Room() {
 					let local = await machine.attach(h.vm, {
 						host: h.host,
 						name: name(),
+						unkernel: h.unkernel,
+						distro: h.distro,
 					});
 					setClient(undefined);
 					flush();

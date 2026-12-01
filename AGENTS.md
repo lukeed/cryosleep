@@ -21,13 +21,17 @@ Done when every command exits 0. Run each one on its own, or with `set -o pipefa
 
 ## unkernel
 
-Pinned to an exact version everywhere: it publishes daily, and a pod restores only on the kernel build that made it. To upgrade:
+Pinned to an exact version everywhere: it publishes daily, and a pod restores only on the kernel build that made it. The web app keeps older builds, so links made on them still restore: each is an `unkernel-<version>` npm alias in `apps/web/package.json` with an entry in `KEPT` (`apps/web/src/lib/engines.ts`), and its distro images stay in R2 under `<version>/`. To upgrade:
 
-1. Change every pin together.
-2. Rebuild the demo pods (see Demos) and upload them.
-3. Run Verify. Done when it passes: `src/lib/demos.test.ts` fails while a demo still carries the old pin.
+1. Add the old pin to `apps/web` as an alias (`"unkernel-<old>": "npm:unkernel@<old>"`) and to `KEPT`.
+2. Change every pin together.
+3. Upload the new release's `alpine.erofs` and `debian.erofs` to `cryosleep-distros/<new>/`, and push so the site serves them before the next step.
+4. Rebuild the demo pods (see Demos) and upload them.
+5. Run Verify. Done when it passes: `src/lib/demos.test.ts` fails while a demo still carries the old pin, and `src/lib/engines.test.ts` while an alias and `KEPT` disagree.
 
-A pod also restores only where its distro image comes from the same kind of source it froze with: a pod frozen from a local file refuses the same image over HTTP. Anything that freezes a pod for the browser (preflight, the demos) boots from `https://cryosleep.dev/distros/<name>.erofs`.
+A link lasts at most 30 days, so drop a kept build (alias, `KEPT` entry, R2 folder) 30 days after it stops being the pin.
+
+A pod also restores only where its distro image comes from the same kind of source it froze with: a pod frozen from a local file refuses the same image over HTTP. Anything that freezes a pod for the browser (preflight, the demos) boots from `https://cryosleep.dev/distros/<version>/<name>.erofs`. The top-level `/distros/<name>.erofs` holds 0.2.0-261127-3b71fa5's images, which pods made before versioned paths recorded; R2 gives a copy the same `ETag`, so they restore from `/distros/<version>/` too.
 
 ## Demos
 
@@ -68,7 +72,7 @@ A push to `main` deploys: `.github/workflows/ci.yml` runs Verify, then builds th
 
 The GitHub repo holds `CLOUDFLARE_API_TOKEN` (a user token, "cryosleep GitHub Actions": Workers Scripts Write and D1 Write on the account, Workers Routes Write on the `cryosleep.dev` zone), `CLOUDFLARE_ACCOUNT_ID`, and the variable `TURNSTILE_SITE` (the widget's public site key). Agents cannot delete Cloudflare tokens: reuse this one rather than make another.
 
-Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosleep-pods` and `cryosleep-distros` (with `alpine.erofs` and `debian.erofs` from the pinned unkernel release), and the Turnstile widget `cryosleep`.
+Made once, already in place: the D1 database `cryosleep`, the R2 buckets `cryosleep-pods` and `cryosleep-distros` (with `alpine.erofs` and `debian.erofs` under each kept unkernel version), and the Turnstile widget `cryosleep`.
 
 Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, not by CI:
 
@@ -77,4 +81,4 @@ Worker secrets, set with `bunx wrangler secret put NAME` in the app's folder, no
 
 Sign-in uses the GitHub App "cryosleep.dev" (https://github.com/apps/cryosleep-dev, owned by lukeed; "cryosleep" is a GitHub account's name). Its client id and app id are in `apps/api/wrangler.jsonc`; the API holds `GITHUB_CLIENT_SECRET`, `GITHUB_APP_KEY` (its private key) and `GITHUB_WEBHOOK_SECRET` as secrets. It asks for metadata and contents read, pull requests and checks write, and the `pull_request` event; its webhook (`https://api.cryosleep.dev/github/webhook`) is off until that endpoint exists. Device flow, the logo (`apps/web/public/brand/app-icon.png`) and the badge color are set in the app's settings page: GitHub has no API for them. A lost private key is replaced by generating a new one there.
 
-The web worker serves `/distros/*` and `/demos/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs both images from its release uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<name>.erofs --file <path> --remote`, for `alpine` and `debian`.
+The web worker serves `/distros/*` and `/demos/*` from R2, which answers Range requests (unkernel reads images in ranges; static assets answer 200 with the whole file). A new unkernel pin needs both images from its release uploaded to `cryosleep-distros`: `bunx wrangler r2 object put cryosleep-distros/<version>/<name>.erofs --file <path> --remote`, for `alpine` and `debian`.

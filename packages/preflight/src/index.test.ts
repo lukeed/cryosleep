@@ -15,6 +15,7 @@ import * as intercom from "@cryosleep/intercom";
 import * as shuttle from "@cryosleep/shuttle";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { fetchDistro } from "unkernel";
+import meta from "unkernel/package.json" with { type: "json" };
 
 import { API, worker } from "../../../apps/api/src/testing";
 import * as github from "./github";
@@ -49,7 +50,7 @@ beforeAll(async () => {
 		hostname: "127.0.0.1",
 		port: 0,
 		fetch: (req) =>
-			new URL(req.url).pathname === "/distros/alpine.erofs"
+			new URL(req.url).pathname === `/distros/${meta.version}/alpine.erofs`
 				? new Response(Bun.file(image))
 				: new Response("not found", { status: 404 }),
 	});
@@ -105,7 +106,9 @@ describe("preflight", () => {
 		let p = await blackbox.open(shared.url, { api: w.base });
 		expect(p.manifest.sessions).toHaveLength(2);
 		expect(p.manifest.distro?.name).toBe("alpine");
-		expect(p.manifest.distro?.url).toBe(`${web}/distros/alpine.erofs`);
+		expect(p.manifest.distro?.url).toBe(
+			`${web}/distros/${meta.version}/alpine.erofs`,
+		);
 		let vm = await shuttle.resume(p);
 		try {
 			let host = intercom.host(vm);

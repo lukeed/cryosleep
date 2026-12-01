@@ -5,6 +5,7 @@ import { join } from "node:path";
 import * as preflight from "@cryosleep/preflight";
 import * as shuttle from "@cryosleep/shuttle";
 import { createKernel, fetchDistro } from "unkernel";
+import meta from "unkernel/package.json" with { type: "json" };
 
 import type { Manifest, Pod } from "@cryosleep/pod";
 import type { KernelInstance, Pty } from "unkernel";
@@ -169,7 +170,7 @@ export async function alpine(web: string): Promise<Manifest.Distro> {
 	let bytes = await readFile(await fetchDistro("alpine"));
 	return {
 		name: "alpine",
-		url: `${web}/distros/alpine.erofs`,
+		url: `${web}/distros/${meta.version}/alpine.erofs`,
 		sha256: createHash("sha256").update(bytes).digest("hex"),
 		size: bytes.length,
 	};

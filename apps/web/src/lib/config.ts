@@ -9,7 +9,7 @@ export const TURNSTILE_SITE =
 export { default as KERNEL } from "unkernel/unkernel.wasm?url";
 
 /**
- * Distros this site serves itself, from /distros/<name>.erofs. A pod names one;
- * its own URL is never fetched.
+ * Distros this site serves itself, from /distros/<unkernel
+ * version>/<name>.erofs. A pod names one; its own URL is never fetched.
  */
 export const DISTROS = ["alpine", "debian"] as const;

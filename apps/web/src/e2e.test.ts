@@ -10,6 +10,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import * as blackbox from "@cryosleep/blackbox";
 import * as pod from "@cryosleep/pod";
 import * as shuttle from "@cryosleep/shuttle";
 import { chromium } from "playwright";
@@ -19,6 +20,7 @@ import { build, createServer, preview } from "vite";
 import { worker } from "../../api/src/testing";
 import * as tcp from "../../tcp/src/testing";
 
+import { settled } from "../../../testing/vm";
 import { alpine, bug, counter, FROZEN, starboard } from "../demos/build";
 import image from "./distro.json";
 import { DEMOS } from "./lib/demos";
@@ -802,6 +804,36 @@ describe("web", () => {
 		await seen(two, /⇒/);
 		expect(await page.locator(".check-float iframe").count()).toBe(0);
 		expect(await two.getByText("Waiting for the human check").count()).toBe(0);
+		expect(errors).toEqual([]);
+	});
+
+	test("a pod frozen on an older unkernel build restores on that build", async () => {
+		let version = "0.2.0-261127-3b71fa5";
+		let old = await import("unkernel-0.2.0-261127-3b71fa5");
+		let url = `${origin}/distros/${version}/alpine.erofs`;
+		let bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+		let vm = await old.createKernel({ distro: url, memoryMiB: 256 });
+		await vm.exec("sh", ["-c", "echo old-build-$((6*7)) > /tmp/note"]);
+		await settled(vm);
+		let snapshot = await vm.snapshot({ stop: true, dropCaches: true });
+		let frozen = pod.create(snapshot, {
+			unkernel: version,
+			distro: {
+				name: "alpine",
+				url,
+				sha256: new Bun.CryptoHasher("sha256").update(bytes).digest("hex"),
+				size: bytes.length,
+			},
+		});
+		expect(frozen.manifest.kernel.unkernel).toBe(version);
+		let shared = await blackbox.share(frozen, { api: w.base, web: origin });
+
+		let page = await open(shared.url);
+		await page.getByRole("button", { name: "Restore", exact: true }).click();
+		await page.locator(".xterm-rows").waitFor({ timeout: 60_000 });
+		await ready(page);
+		await type(page, "cat /tmp/note\n");
+		await screen(page, /old-build-42/);
 		expect(errors).toEqual([]);
 	});
 
