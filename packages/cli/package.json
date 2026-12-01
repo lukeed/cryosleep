@@ -27,7 +27,8 @@
 		"cryosleep": "dist/bin.js"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"readme.md"
 	],
 	"engines": {
 		"node": ">=24"

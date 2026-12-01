@@ -31,7 +31,8 @@
 		"./package.json": "./package.json"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"readme.md"
 	],
 	"dependencies": {
 		"@cryosleep/pod": "workspace:*"

@@ -35,7 +35,8 @@
 		"./package.json": "./package.json"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"readme.md"
 	],
 	"dependencies": {
 		"age-encryption": "0.3.1"

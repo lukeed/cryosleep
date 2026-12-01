@@ -30,7 +30,8 @@
 		"./package.json": "./package.json"
 	},
 	"files": [
-		"dist"
+		"dist",
+		"readme.md"
 	],
 	"peerDependencies": {
 		"unkernel": "0.3.0-261130-3ef745b"
